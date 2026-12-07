@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
-// Walks the S1 shell at 390, 768, 1024 and 1440 px: sign-in preview → sample setup → modules → timetable → export.
+// The main flow walks the S1 shell at 390, 768, 1024 and 1440 px: sign-in preview → sample setup → modules → timetable → export.
 // Mock data only. Run against the Docker container: `docker compose up --build -d`.
 test("the container was built from the checked-out commit", async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_EXPECT_BUILD === undefined, "Set PLAYWRIGHT_EXPECT_BUILD for Docker acceptance");
@@ -10,7 +10,7 @@ test("the container was built from the checked-out commit", async ({ page }) => 
   await expect(page.locator('meta[name="bacmods-git-commit"]')).toHaveAttribute("content", commit);
 });
 
-test("setup → modules → timetable → export", async ({ page }) => {
+test("setup → modules → timetable → export", { tag: "@layout" }, async ({ page }) => {
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
   // Sign-in preview and sample setup
   await page.goto("/");

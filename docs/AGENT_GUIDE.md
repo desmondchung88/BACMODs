@@ -38,7 +38,7 @@ Windows 10, PowerShell, Node.js LTS, npm. Supabase runs locally in Docker. The a
 | `npm run test` | Vitest (pure logic in `src/lib/`) |
 | `docker compose up --build -d` | Serve the app on `localhost:3000` from the Docker image (`docker compose down` stops it) |
 | `npx playwright install chromium` | Install Chromium for Playwright |
-| `npm run test:e2e` | Playwright flows at 390, 768, 1024 and 1440 px. Start the container at `localhost:3000` or set `PLAYWRIGHT_BASE_URL`. |
+| `npm run test:e2e` | Playwright flows at 390 px; `@layout` tests also at 768, 1024 and 1440 px, `@a11y` scans also at 1440 px. Start the container at `localhost:3000` or set `PLAYWRIGHT_BASE_URL`. |
 | `npm run db:start` / `db:stop` | Local Supabase (needs Docker Desktop) |
 | `npm run db:reset` | Recreate local DB from migrations + `supabase/seed.sql` |
 
