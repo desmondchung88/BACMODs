@@ -149,10 +149,19 @@ The Components page contains **42 named components and component sets**, countin
 
 ## 7. States
 
-On a first visit to any planner page, open Setup before showing the timetable, module choices
-or export controls. After the student confirms their programme, intake and trimester or loads
-a valid share code, return to the requested page. A saved plan or a valid share link supplies
-the setup automatically. Starting from the home page opens Modules after setup.
+**Real-data pilot.** Signed-out students see Sign in or Register before the existing
+**Plan your BAC timetable** Setup page. Registration takes a school email and password, then
+asks for the one-time code sent to the student's school inbox. Returning students sign in with
+their verified school email and password. Supabase Auth manages these steps and the session.
+
+After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
+to collect programme, intake and trimester. A valid share link can supply those choices after
+sign-in. Return to the requested planner page after Setup, or open Modules when starting from the
+home page. On browser reopen, a valid session lets the student resume directly. If sign-in is
+required again, restore the same account's plan after it succeeds.
+
+**Mock-data shell.** The current entry point is Setup. The authentication screens apply to the
+real-data pilot.
 
 | State | Source treatment and implementation guidance |
 | --- | --- |

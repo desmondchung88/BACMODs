@@ -1,6 +1,6 @@
 # BACMODS — Project Plan
 
-_Last updated: 2026-11-25_
+_Last updated: 2026-12-07_
 
 ## 1. What we're building
 
@@ -85,15 +85,19 @@ calendar/<AY>.json ─┘          │
 - **Server:** `src/lib/supabase/server.ts` reads with the secret key (never shipped to the browser).
   Term data is fetched in a cached function tagged `dataset:<ay>-<tri>`, which `/api/revalidate`
   invalidates. The browser only ever receives the joined, published payload.
-- **Client state:** no accounts for MVP. Plans are saved per programme, intake and trimester in
-  localStorage without an automatic expiry. When a dataset is published for a new trimester,
-  prompt the student to start a plan for it. They can keep using their current plan or switch
-  and return to it later with their picks intact.
+- **Client state:** plans are saved on this device in localStorage by Supabase account ID, programme,
+  intake and trimester. Restore that account's saved plan after the browser reopens, prompting the
+  student to sign in again if their session has expired. When a new trimester is published, offer
+  to start a separate plan so students can return to their existing picks later.
 - **Share codes:** the design uses short codes like `BACMODS-7KQ2X`, which are too short to carry a
   plan, so they need server storage: a `share_codes` table (code → programme, intake, term, dataset
   version, selections; no personal data) written by a Next.js route handler with rate limiting.
   The import field also accepts a link, so the link form can be `/?share=<code>`.
-- **Auth:** `AUTH_ENABLED` gate for Entra ID stays off until SIT approves (see risks).
+- **Auth for the real-data pilot:** Supabase Auth manages registration, email verification, sign-in
+  and sessions. Students register with an `@sit.singaporetech.edu.sg` email and a password, then
+  enter a one-time code sent to that inbox. Returning students sign in with their verified school
+  email and password. Registration and sign-in come before Setup. After sign-in, students resume
+  their saved plan on this browser or go through Setup. SIT approval is pending for real data.
 
 ### Core types (`src/lib/types.ts`)
 
@@ -152,7 +156,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] Check how the APA file marks the trimester (column? sheet per tri? only in the filename?), so a
   yearly file can be split
 - [ ] Confirm T2 registration date → fix the deadline above
-- [ ] Ask SIT whether the timetable can be public without login (see risks)
+- [ ] Obtain SIT approval for serving real timetable data to verified school accounts
 - [ ] Extract the BAC structure from the AY2025 and AY2026 PDFs into `curriculum/*.json`; hand-check
 - [ ] Write `calendar/2026.json` for all three trimesters
 
@@ -191,7 +195,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] `WeekView` and `DayView`; `WeekSwitcher` uses calendar (shows recess and holidays)
 - [ ] `ClashStatus` summary; clashing sessions highlighted in views and in `SectionOption`
 - **Done when:** the student sees their real week and every clash is flagged.
-- **→ MVP-critical line. Ship here if time is short.**
+- **→ MVP-critical line for planner features. The real-data pilot also requires M7 sign-in and SIT approval.**
 
 ### M5 — Auto-pick
 - [ ] Backtracking search over section choices per lesson type; prune on first clash
@@ -209,17 +213,20 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 ### M7 — Launch
 - [ ] Supabase cloud project: link with `supabase link`, apply migrations with `supabase db push`
-- [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`,
-  `AUTH_ENABLED` (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a
-  separate staging Supabase, never production data
+- [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`
+  (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a separate
+  staging Supabase, never production data
+- [ ] Configure Supabase Auth for school-email registration, OTP verification and password sign-in.
+  Verify delivery to SIT inboxes and plan recovery on the same browser, including after re-sign-in.
+- [ ] Update SRS `NFR-PRIV-01` to allow the school email processing needed for authentication
 - [ ] Importer runs locally against the cloud Supabase and calls the Vercel `/api/revalidate` URL
-- [ ] Import + publish the real T2 dataset; spot-check against APA source
+- [ ] After SIT approval and sign-in verification, import and publish the real T2 dataset and
+  spot-check it against the APA source
 - [ ] Mobile pass (most students will use phones), basic accessibility check
 - [ ] Banner: "unofficial, verify in the registration system", plus dataset version/date
 
 ### Later (post-registration)
 - [ ] Reopen the last saved plan and timetable offline after leaving the app
-- Entra ID login once approved; saved timetables per user
 - Programmes beyond BAC (curriculum JSON + programme picker)
 - Student-facing "what changed" view between dataset versions ("your class moved")
 
@@ -237,8 +244,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 | Risk / question | Impact | Mitigation |
 |---|---|---|
-| Registration date is close | MVP may not finish | Cut line after M4; auto-pick and image export can follow |
-| **Can APA data be shown without login?** Auth is pending SIT approval | Could block launch entirely | Ask SIT now (M0). Fallback: launch only to a limited group, or delay public launch |
+| Registration date is close | MVP may not finish | Prioritise M4 planner features and M7 sign-in. Auto-pick can follow |
+| **SIT approval for the real timetable is pending** | The real-data pilot may be delayed | Continue with synthetic data and confirm which timetable data SIT permits for verified school accounts |
 | APA week format unknown (ranges, odd/even, blanks) | Wrong clashes and calendar | Study the real file first; parser tests for every format seen |
 | Module codes don't match between APA and curriculum | Missing titles/credits | Join report; manual alias map in `curriculum/aliases.json` |
 | Programme structure changes mid-year | Stale mandatory list | Curriculum JSON versioned per AY; re-extract on new PDF |
