@@ -15,7 +15,7 @@ Sources of truth. Read the one that covers your task:
 | Topic | File |
 | --- | --- |
 | Scope, milestones, data model, open questions | [`docs/PLAN.md`](PLAN.md) |
-| SRS v2.3 requirements, priorities and later meeting decisions | [SRS cross-reference](SRS.md) |
+| SRS v2.3 requirements, priorities and current pilot scope | [SRS cross-reference](SRS.md) |
 | Colours, type, spacing, components, states, copy | [`design.md`](../design.md) |
 | Database schema | `supabase/migrations/` |
 | Data shapes (once added) | Zod schemas in `src/lib/schemas/` |

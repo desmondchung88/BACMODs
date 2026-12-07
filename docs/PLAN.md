@@ -10,9 +10,9 @@ sees a week/day timetable with clashes flagged, can auto-pick a clash-free combi
 exports or shares the result.
 
 **Deadline:** usable before **next trimester registration** (date: _TBD — confirm_). Everything
-below is ordered so a usable product exists as early as possible. M4 is the proposed planner
-feature cut. The professor's pilot acceptance decision is open in §7. See the
-[SRS requirements and meeting decisions](SRS.md) for the baseline against which to review changes.
+below is ordered so a usable product exists as early as possible. The pilot spans M1–M7,
+including auto-pick, sharing, calendar export and the acceptance checks in §6. See the
+[SRS requirements and pilot scope](SRS.md) for requirement IDs and priorities.
 
 ## 2. Data sources and how they join
 
@@ -188,9 +188,13 @@ on mock data, so the UI isn't waiting on the real APA file.
 ### M3 — Setup and module picking (wire the shell to real data)
 - [ ] `SetupSheet` + setup page: programme (BAC only, "More programmes coming soon"), intake (AY26),
   trimester as year-of-study + term (Y1T2) with an "Upcoming" tag
-- [ ] Confirm module eligibility with the professor (§7, question 4) before wiring selection to
-  approved data. The shell demonstrates mandatory, optional and “Not on your list” groups plus
-  module search. Apply the agreed rules to search, selection, validation and saved-plan restore.
+- [ ] Use the curriculum for the selected programme, intake and trimester. Include every mandatory
+  module by default. Students can add or remove optional modules and Unrestricted Electives
+  listed in that curriculum. Apply the same eligibility check to search, edits, saved plans and
+  share imports. BAC is the only programme in the pilot.
+- [ ] Unit-test the rule with synthetic curricula. Check mandatory defaults, adding and removing
+  a listed elective, and rejecting a module offered only in another programme, intake or trimester.
+  Include a module taught by another programme but explicitly listed as a BAC Unrestricted Elective.
 - [ ] Summary row showing credits, days on campus, earliest start and clashes
 - [ ] `ModuleCard` / `ClassRow` / `SectionOption`: pick a section per lesson type
 - [ ] Selection state ↔ URL ↔ localStorage; selections carry the dataset version they were made on
@@ -204,8 +208,6 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] `WeekView` and `DayView`; `WeekSwitcher` uses calendar (shows recess and holidays)
 - [ ] `ClashStatus` summary; clashing sessions highlighted in views and in `SectionOption`
 - **Done when:** the student sees their real week and every clash is flagged.
-- **Proposed planner feature cut.** Confirm pilot deliverables with the professor (§7, question 5).
-  Real-data release also depends on verified school access and SIT data approval.
 
 ### M5 — Auto-pick
 - [ ] Backtracking search over section choices per lesson type; prune on first clash
@@ -215,6 +217,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 - **Done when:** one click gives a valid timetable for typical module loads in well under a second.
 
 ### M6 — Export and share
+- [ ] Provide a print-friendly weekly timetable with browser PDF export, planning-only guidance
+  and a link to the official SIT enrolment system.
 - [ ] `share_codes` migration + route handler; `ShareSheet` with code and Copy; import by code or link
   on the setup page and in `SetupSheet`
 - [ ] `.ics` export using calendar dates (one event per session per teaching week, skip holidays)
@@ -274,7 +278,7 @@ Docker-backed Chromium Playwright tests and PR guards. Track the following work 
 
 | Risk / question | Impact | Mitigation |
 |---|---|---|
-| Registration date is close | MVP may not finish | Prioritise M2 access tests, M4 planner features and M7 launch checks while the professor confirms pilot scope |
+| Registration date is close | Pilot features or acceptance checks may be incomplete | Confirm the date in M0 and track remaining work against it at each milestone |
 | **SIT approval for the real timetable is pending** | The real-data pilot may be delayed | Continue with synthetic data and confirm which timetable data SIT permits for verified school accounts |
 | APA week format unknown (ranges, odd/even, blanks) | Wrong clashes and calendar | Study the real file first; parser tests for every format seen |
 | Module codes don't match between APA and curriculum | Missing titles/credits | Join report; manual alias map in `curriculum/aliases.json` |
@@ -286,14 +290,6 @@ Open questions:
 1. What is the T2 registration date?
 2. Does registration happen per section (so `SectionList` must match its codes exactly)?
 3. How does the APA file mark the trimester, so a yearly file can be split?
-4. **Professor decision pending — module eligibility (SYS-02).** Which optional modules and
-   Unrestricted Electives may each intake add? May a student add anything outside its configured
-   trimester list? Request one example intake with a mandatory, an optional and an ineligible
-   module, including the expected defaults, labels and add/remove behaviour.
-5. **Professor decision pending — pilot acceptance.** Which deliverables and evidence close the
-   pilot? Reconcile the M4 feature cut with the SRS Week 5 deliverables, particularly print/PDF,
-   the official enrolment link, browser compatibility and performance evidence. Confirm the place
-   of auto-pick, sharing and calendar export before scheduling them as release requirements.
 
 Answered:
 - Scope: BAC (Applied Computing) only for the first release.

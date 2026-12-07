@@ -1,4 +1,4 @@
-# BACMODS requirements and meeting decisions
+# BACMODS requirements and pilot scope
 
 The baseline is the professor's *BACMODS Software Requirements Specification*, v2.3, dated
 24 August 2026. Use its IDs when planning, reviewing and testing a change. The SRS describes a
@@ -9,7 +9,7 @@ BAC-only planning companion. Students complete enrolment in the official SIT sys
 | System requirement | Priority | Behaviour and evidence |
 | --- | --- | --- |
 | SYS-01 · Curriculum | Must | SW-FR-01–03. Show configured programmes, intakes for the programme, and trimesters for the intake. Mark the upcoming trimester. |
-| SYS-02 · Module selection | Must | SW-FR-04–07. The baseline limits choices to the configured trimester, selects mandatory modules by default, lets students add/remove optional modules, labels Unrestricted Electives and validates the resulting set. SW-FR-08 (Should) shows available title, credits and description. The pilot eligibility decision is open. |
+| SYS-02 · Module selection | Must | SW-FR-04–07. Use the module list for the selected programme, intake and trimester. Select mandatory modules by default. Students can add or remove listed optional modules and Unrestricted Electives. Label Unrestricted Electives and reject out-of-list selections. SW-FR-08 (Should) shows available title, credits and description. |
 | SYS-03 · Timetable | Should | SW-FR-09–12. Load classes and sections for selected modules, generate one initial section per class where available, display the weekly timetable with time and venue, and expose the alternatives. |
 | SYS-04 · Interaction | Should | SW-FR-13–17. Allow selection and deselection, keep at most one section per class, and update immediately. Highlight every conflicting entry when day, time and teaching weeks overlap. Keep clashing options selectable. |
 | SYS-05 · Save and export | Could | SW-FR-18–21 individually carry Should priority. Save locally, restore against intake, trimester and dataset version or warn on mismatch, and provide a printable timetable and browser PDF export. SW-FR-22 (Could) covers iCalendar. |
@@ -29,9 +29,7 @@ Keep the ERD deferred while data approval is pending.
 | NFR-ACC-01 | Should | Primary workflow works by keyboard and has zero critical automated WCAG 2.2 AA findings. |
 | NFR-MNT-01 | Could | Isolate import, module validation and clash logic from UI and demonstrate ≥80% branch coverage for those modules. |
 
-## Pilot decisions since v2.3
-
-As recorded on 7 December 2026:
+## Pilot scope
 
 - **Access.** The team approved Supabase Auth before Setup. Registration is restricted to the exact
   domain `sit.singaporetech.edu.sg`. Supabase verifies mailbox access with a one-time code sent to
@@ -44,12 +42,8 @@ As recorded on 7 December 2026:
 - **Data and hosting.** Continue the frontend shell and local regression work with synthetic data.
   SIT approval to release real timetable data and approval for SIT-owned Vercel and Supabase
   accounts are separate pending decisions. Free tiers are the planning assumption.
-- **Delivery scope.** The repo roadmap includes auto-pick and share codes. The original privacy
-  acceptance measure includes checking for plan transmission, so include server-backed sharing in
-  the professor's pilot scope decision. Print/PDF and official guidance also appear in the SRS
-  Week 5 milestone despite their system-level Could priorities.
-
-Keep the professor's module eligibility and pilot acceptance decisions open in
-[PLAN.md §7](PLAN.md#7-risks-and-open-questions). For subsequent meetings, record the agreed
-change, date, affected requirement IDs and any outstanding approval here, then update the
-corresponding milestone and acceptance check in the plan.
+- **Delivery.** The pilot covers setup, eligible module selection, timetable generation, clash
+  highlighting, browser save/restore, auto-pick, plan sharing, print/PDF, iCalendar export and
+  official enrolment guidance. Document what a student sends when sharing a plan in the
+  NFR-PRIV-01 update. Acceptance includes the browser, performance and accessibility checks above.
+  [Milestones and tests](PLAN.md#5-milestones)
