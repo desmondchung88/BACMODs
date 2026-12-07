@@ -29,7 +29,7 @@ export default function TimetableScreen() {
         <h1 className="text-heading">Timetable</h1>
         <Banner
           variant="warning"
-          action={<Link href="/" className="focus-ring rounded-chip underline">Go to setup</Link>}
+          action={<Link href="/setup" className="focus-ring rounded-chip underline">Go to setup</Link>}
         >
           Timetable for {plan.term} isn&apos;t out yet
         </Banner>

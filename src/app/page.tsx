@@ -1,10 +1,8 @@
-import { SetupFrame } from "@/components/layout/AppFrame";
-import SetupScreen from "@/components/layout/SetupScreen";
+import type { Metadata } from "next";
+import AuthScreen from "@/components/auth/AuthScreen";
 
-export default function SetupPage() {
-  return (
-    <SetupFrame>
-      <SetupScreen />
-    </SetupFrame>
-  );
+export const metadata: Metadata = { title: "Sign in | BACMODS" };
+
+export default function SignInPage() {
+  return <AuthScreen step="sign-in" />;
 }

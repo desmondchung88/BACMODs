@@ -15,7 +15,7 @@ function StartPlanning() {
     if (next?.startsWith("/")) {
       try {
         const url = new URL(next, window.location.origin);
-        if (url.origin === window.location.origin && url.pathname !== "/" && !url.pathname.startsWith("//")) {
+        if (url.origin === window.location.origin && url.pathname !== "/" && url.pathname !== "/setup" && !url.pathname.startsWith("//")) {
           destination = url.pathname + url.search + url.hash;
         }
       } catch {

@@ -1,6 +1,6 @@
 # BACMODS — Project Plan
 
-_Last updated: 2026-11-25_
+_Last updated: 2026-12-07_
 
 ## 1. What we're building
 
@@ -10,7 +10,9 @@ sees a week/day timetable with clashes flagged, can auto-pick a clash-free combi
 exports or shares the result.
 
 **Deadline:** usable before **next trimester registration** (date: _TBD — confirm_). Everything
-below is ordered so a usable product exists as early as possible; the cut line is in §5 (M4).
+below is ordered so a usable product exists as early as possible. The pilot spans M1–M7,
+including auto-pick, sharing, calendar export and the acceptance checks in §6. See the
+[SRS requirements and pilot scope](SRS.md) for requirement IDs and priorities.
 
 ## 2. Data sources and how they join
 
@@ -85,15 +87,19 @@ calendar/<AY>.json ─┘          │
 - **Server:** `src/lib/supabase/server.ts` reads with the secret key (never shipped to the browser).
   Term data is fetched in a cached function tagged `dataset:<ay>-<tri>`, which `/api/revalidate`
   invalidates. The browser only ever receives the joined, published payload.
-- **Client state:** no accounts for MVP. Plans are saved per programme, intake and trimester in
-  localStorage without an automatic expiry. When a dataset is published for a new trimester,
-  prompt the student to start a plan for it. They can keep using their current plan or switch
-  and return to it later with their picks intact.
+- **Client state:** plans are saved on this device in localStorage by Supabase account ID, programme,
+  intake and trimester. Restore that account's saved plan after the browser reopens, prompting the
+  student to sign in again if their session has expired. When a new trimester is published, offer
+  to start a separate plan so students can return to their existing picks later.
 - **Share codes:** the design uses short codes like `BACMODS-7KQ2X`, which are too short to carry a
   plan, so they need server storage: a `share_codes` table (code → programme, intake, term, dataset
   version, selections; no personal data) written by a Next.js route handler with rate limiting.
   The import field also accepts a link, so the link form can be `/?share=<code>`.
-- **Auth:** `AUTH_ENABLED` gate for Entra ID stays off until SIT approves (see risks).
+- **Auth for the real-data pilot:** Supabase Auth manages registration, email verification, sign-in
+  and sessions. Students register with an `@sit.singaporetech.edu.sg` email and a password, then
+  enter a one-time code sent to that inbox. Returning students sign in with their verified school
+  email and password. Registration and sign-in come before Setup. After sign-in, students resume
+  their saved plan on this browser or go through Setup. SIT approval is pending for real data.
 
 ### Core types (`src/lib/types.ts`)
 
@@ -134,6 +140,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [x] Layout: `Header` + `ContextPill` (BAC · AY26 · Y1T2), `TabBar` (Timetable → Modules → Export)
 - [x] All four screens rendered from a typed mock dataset matching the prototype (INF1105, INF1107,
   INF2008, AAI1001, INF2006, BAC4000A)
+- [x] Render sign-in, registration and email verification screens with account controls unavailable
+  until Supabase Auth is connected. Make the sample planner accessible from the sign-in screen.
 - [x] Mobile, tablet and desktop layouts follow `design.md` §4
 - [x] Require a saved plan, completed Setup or a valid share import before opening a planner page.
   After Setup, return the student to the page they originally requested.
@@ -152,7 +160,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] Check how the APA file marks the trimester (column? sheet per tri? only in the filename?), so a
   yearly file can be split
 - [ ] Confirm T2 registration date → fix the deadline above
-- [ ] Ask SIT whether the timetable can be public without login (see risks)
+- [ ] Obtain SIT approval for serving real timetable data to verified school accounts
 - [ ] Extract the BAC structure from the AY2025 and AY2026 PDFs into `curriculum/*.json`; hand-check
 - [ ] Write `calendar/2026.json` for all three trimesters
 
@@ -168,6 +176,12 @@ on mock data, so the UI isn't waiting on the real APA file.
   Supabase.
 
 ### M2 — Serving the data
+- [ ] Exercise Supabase Auth with synthetic data before any real-data pilot. Enforce the exact
+  school domain in Supabase Auth, verify the emailed code before Setup, and use a password for later
+  sign-ins. Test rejection of an outside-domain registration and an expired or incorrect code.
+- [ ] Verify that signed-out and unverified users receive no protected timetable payload, including
+  by direct request after a verified student has warmed the cache. Keep credentials out of plan
+  records, admin views, logs and test reports as described in the [agent guide](AGENT_GUIDE.md).
 - [ ] `server.ts` Supabase client (secret key, server-only)
 - [ ] Cached `getTermDataset(ay, tri)` with cache tag
 - [ ] `/api/revalidate`: check secret, revalidate tag, reject everything else
@@ -176,9 +190,14 @@ on mock data, so the UI isn't waiting on the real APA file.
 ### M3 — Setup and module picking (wire the shell to real data)
 - [ ] `SetupSheet` + setup page: programme (BAC only, "More programmes coming soon"), intake (AY26),
   trimester as year-of-study + term (Y1T2) with an "Upcoming" tag
-- [ ] Modules grouped as Mandatory · with choice / Mandatory · no choice / Optional / Not on your list;
-  summary row: credits, days on campus, earliest start, clashes
-- [ ] `AddModuleSearch` for modules not in the curriculum (Addable / Clash / In plan)
+- [ ] Use the curriculum for the selected programme, intake and trimester. Include every mandatory
+  module by default. Students can add or remove optional modules and Unrestricted Electives
+  listed in that curriculum. Apply the same eligibility check to search, edits, saved plans and
+  share imports. BAC is the only programme in the pilot.
+- [ ] Unit-test the rule with synthetic curricula. Check mandatory defaults, adding and removing
+  a listed elective, and rejecting a module offered only in another programme, intake or trimester.
+  Include a module taught by another programme but explicitly listed as a BAC Unrestricted Elective.
+- [ ] Summary row showing credits, days on campus, earliest start and clashes
 - [ ] `ModuleCard` / `ClassRow` / `SectionOption`: pick a section per lesson type
 - [ ] Selection state ↔ URL ↔ localStorage; selections carry the dataset version they were made on
 - [ ] When a new trimester becomes available, offer to start a separate plan for it
@@ -191,7 +210,6 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] `WeekView` and `DayView`; `WeekSwitcher` uses calendar (shows recess and holidays)
 - [ ] `ClashStatus` summary; clashing sessions highlighted in views and in `SectionOption`
 - **Done when:** the student sees their real week and every clash is flagged.
-- **→ MVP-critical line. Ship here if time is short.**
 
 ### M5 — Auto-pick
 - [ ] Backtracking search over section choices per lesson type; prune on first clash
@@ -201,6 +219,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 - **Done when:** one click gives a valid timetable for typical module loads in well under a second.
 
 ### M6 — Export and share
+- [ ] Provide a print-friendly weekly timetable with browser PDF export, planning-only guidance
+  and a link to the official SIT enrolment system.
 - [ ] `share_codes` migration + route handler; `ShareSheet` with code and Copy; import by code or link
   on the setup page and in `SetupSheet`
 - [ ] `.ics` export using calendar dates (one event per session per teaching week, skip holidays)
@@ -208,22 +228,45 @@ on mock data, so the UI isn't waiting on the real APA file.
 - (Image export dropped: it isn't in the design.)
 
 ### M7 — Launch
+- [ ] Await SIT's decision on SIT-owned Vercel and Supabase accounts for the free-tier pilot.
+  Provision hosted resources after approval. Local CI and synthetic-data testing can proceed now.
 - [ ] Supabase cloud project: link with `supabase link`, apply migrations with `supabase db push`
-- [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`,
-  `AUTH_ENABLED` (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a
-  separate staging Supabase, never production data
+- [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`
+  (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a separate
+  staging Supabase, never production data
+- [ ] On the approved hosted project, configure Supabase Auth email delivery with an approved SMTP
+  sender. Verify registration codes arrive in SIT Outlook inboxes and allow for resends during the
+  expected burst of 30–40 students. Repeat the M2 access tests before releasing real data.
+- [ ] Update SRS `NFR-PRIV-01` to allow the school email processing needed for authentication
 - [ ] Importer runs locally against the cloud Supabase and calls the Vercel `/api/revalidate` URL
-- [ ] Import + publish the real T2 dataset; spot-check against APA source
+- [ ] After SIT approval and sign-in verification, import and publish the real T2 dataset and
+  spot-check it against the APA source
 - [ ] Mobile pass (most students will use phones), basic accessibility check
 - [ ] Banner: "unofficial, verify in the registration system", plus dataset version/date
 
 ### Later (post-registration)
 - [ ] Reopen the last saved plan and timetable offline after leaving the app
-- Entra ID login once approved; saved timetables per user
 - Programmes beyond BAC (curriculum JSON + programme picker)
 - Student-facing "what changed" view between dataset versions ("your class moved")
 
 ## 6. Testing approach
+
+**CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build,
+Docker-backed Chromium Playwright tests and PR guards. Track the following work separately:
+
+- [ ] Frontend regression: extend Playwright coverage to registration, verification, sign-in,
+  Setup and plan restore. In one persistent browser profile, save A's picks, close and reopen the
+  browser, sign out, sign in as B and check B only sees B's plan. Sign back in as A and recover
+  A's picks. Repeat with an expired session.
+- [ ] Browser compatibility: exercise the main flows with Chrome, Edge and WebKit in automation.
+  Verify the workflow in current stable Safari as well as stable Chrome and Edge for the SRS.
+- [ ] Backend regression: run importer fixtures and integration tests against disposable local
+  Supabase in CI. Cover row accounting, rejected imports preserving the published version,
+  publish/revalidate, denied and verified reads with a warm cache, and auth email via a local test
+  inbox. Exercise backend routes directly as well as through Playwright.
+- [ ] Measure initial timetable generation on the acceptance laptop with the agreed pilot dataset
+  (all 10 runs ≤5 seconds). For section changes and clash highlighting, at least 95% of 50
+  interactions must finish within 1 second. Record results for the professor's acceptance review.
 
 - Unit tests (Vitest) for: xlsx parsing, code normalisation, join report, clash detection, auto-pick,
   .ics generation, share-code parsing. These are where bugs would hurt students.
@@ -237,8 +280,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 | Risk / question | Impact | Mitigation |
 |---|---|---|
-| Registration date is close | MVP may not finish | Cut line after M4; auto-pick and image export can follow |
-| **Can APA data be shown without login?** Auth is pending SIT approval | Could block launch entirely | Ask SIT now (M0). Fallback: launch only to a limited group, or delay public launch |
+| Registration date is close | Pilot features or acceptance checks may be incomplete | Confirm the date in M0 and track remaining work against it at each milestone |
+| **SIT approval for the real timetable is pending** | The real-data pilot may be delayed | Continue with synthetic data and confirm which timetable data SIT permits for verified school accounts |
 | APA week format unknown (ranges, odd/even, blanks) | Wrong clashes and calendar | Study the real file first; parser tests for every format seen |
 | Module codes don't match between APA and curriculum | Missing titles/credits | Join report; manual alias map in `curriculum/aliases.json` |
 | Programme structure changes mid-year | Stale mandatory list | Curriculum JSON versioned per AY; re-extract on new PDF |

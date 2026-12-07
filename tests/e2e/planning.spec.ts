@@ -13,7 +13,7 @@ test("legacy plans migrate and switching intakes restores each plan", async ({ p
     }));
   });
 
-  await page.goto("/");
+  await page.goto("/setup");
   await expect(page.getByRole("combobox", { name: "Intake" })).toHaveValue("AY25");
   await page.getByRole("button", { name: "Start planning" }).click();
   const added = page.getByRole("region", { name: "INF2006" });
@@ -43,7 +43,7 @@ test("legacy plans migrate and switching intakes restores each plan", async ({ p
   await page.getByRole("link", { name: "Timetable" }).click();
   await expect(page.getByRole("paragraph").getByText("Week 4", { exact: true })).toBeVisible();
 
-  await page.goto("/");
+  await page.goto("/setup");
   await expect(page.getByRole("combobox", { name: "Intake" })).toHaveValue("AY25");
   await page.getByRole("combobox", { name: "Intake" }).selectOption("AY26");
   await page.getByRole("button", { name: "Start planning" }).click();
@@ -161,7 +161,7 @@ test("day tabs keep the selected weekday across weeks and support keyboard navig
 
 test("copy list is disabled for an empty plan and copies the displayed sections once added", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/");
+  await page.goto("/setup");
   await page.getByRole("combobox", { name: "Intake" }).selectOption("AY25");
   await page.getByRole("button", { name: "Start planning" }).click();
   await page.getByRole("link", { name: "Export" }).click();
@@ -383,7 +383,7 @@ function clippedLabels(grid: Locator) {
 test("a day with an eight-character module code widens so the code stays whole", async ({ page }) => {
   test.skip(page.viewportSize()?.width !== 390, "Sets its own narrow width, so one project is enough");
   await page.setViewportSize({ width: 360, height: 760 });
-  await page.goto("/");
+  await page.goto("/setup");
   await page.getByRole("combobox", { name: "Intake" }).selectOption("AY25");
   await page.getByRole("button", { name: "Start planning" }).click();
   await page.getByRole("button", { name: "Add BAC4000A" }).click();

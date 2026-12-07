@@ -21,8 +21,20 @@ test.describe("Accessibility", () => {
   test.skip(({ viewport }) => viewport?.width !== 390 && viewport?.width !== 1440,
     "Axe scans cover the 390 px mobile and 1440 px desktop projects");
 
+  for (const { path, title } of [
+    { path: "/", title: "Sign in" },
+    { path: "/register", title: "Register" },
+    { path: "/verify-email", title: "Verify your email" },
+  ]) {
+    test(title, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expectAccessible(page);
+    });
+  }
+
   test("Setup", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/setup");
     await expect(page.getByRole("button", { name: "Start planning" })).toBeVisible();
     await expectAccessible(page);
   });

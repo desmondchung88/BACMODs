@@ -20,7 +20,7 @@ export default function RequireSetup({ children }: { children: React.ReactNode }
       destination.searchParams.delete("share");
     }
     query.set("next", destination.pathname + destination.search + destination.hash);
-    router.replace(`/?${query}`);
+    router.replace(`/setup?${query}`);
   }, [loaded, configured, router]);
 
   return configured ? children : <Header showContext={false} />;

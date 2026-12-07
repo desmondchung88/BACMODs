@@ -15,6 +15,7 @@ Sources of truth. Read the one that covers your task:
 | Topic | File |
 | --- | --- |
 | Scope, milestones, data model, open questions | [`docs/PLAN.md`](PLAN.md) |
+| SRS v2.3 requirements, priorities and current pilot scope | [SRS cross-reference](SRS.md) |
 | Colours, type, spacing, components, states, copy | [`design.md`](../design.md) |
 | Database schema | `supabase/migrations/` |
 | Data shapes (once added) | Zod schemas in `src/lib/schemas/` |
@@ -89,6 +90,11 @@ These are never acceptable, whatever the task says.
 - Don't paste real APA rows into prompts for other tools or services.
 
 **Secrets**
+- Supabase Auth owns passwords, verification codes and sessions. Keep plaintext passwords, OTPs,
+  refresh/access tokens and SMTP credentials out of BACMODS admin views, plan records, logs,
+  analytics, screenshots and CI traces. Use synthetic accounts and a local test inbox in CI.
+  Support staff may need verification status; an admin screen must never reveal a student's password
+  or code. Restrict mail and auth project administration to approved operators.
 - `SUPABASE_SECRET_KEY` and `REVALIDATE_SECRET` are server-only. Never prefix them with
   `NEXT_PUBLIC_`, log them, or return them from a route.
 - `src/lib/supabase/server.ts` must `import "server-only"` and must never be imported from a client
@@ -138,8 +144,10 @@ notices.
 
 ## 6. UI rules
 
-- Render planner pages inside `AppFrame` so first visits go through Setup. The public Setup
-  page uses `SetupFrame`. Keep the root layout's route slot unconditional so Next.js can
+- Render planner pages inside `AppFrame` and the Setup page inside `SetupFrame`. The mock-data
+  shell opens the sign-in preview. **Open sample planner** goes to `/setup`. For the real-data
+  pilot, show Supabase Auth sign-in or registration before Setup, then restore the signed-in
+  account's local plan if present. Keep the root layout's route slot unconditional so Next.js can
   validate instant navigation for each page.
 - Use the tokens from `design.md` via Tailwind theme classes. No raw hex values, ad-hoc font sizes
   or one-off shadows in components.

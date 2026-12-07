@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
-// Walks the S1 shell at 390, 768, 1024 and 1440 px: setup → modules → timetable → export.
+// Walks the S1 shell at 390, 768, 1024 and 1440 px: sign-in preview → sample setup → modules → timetable → export.
 // Mock data only. Run against the Docker container: `docker compose up --build -d`.
 test("the container was built from the checked-out commit", async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_EXPECT_BUILD === undefined, "Set PLAYWRIGHT_EXPECT_BUILD for Docker acceptance");
@@ -12,8 +12,9 @@ test("the container was built from the checked-out commit", async ({ page }) => 
 
 test("setup → modules → timetable → export", async ({ page }) => {
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
-  // Setup
+  // Sign-in preview and sample setup
   await page.goto("/");
+  await page.getByRole("link", { name: "Open sample planner" }).click();
   await expect(page.getByRole("heading", { name: "Plan your BAC timetable" })).toBeVisible();
   await expect(page.getByText(
     "Unofficial planning tool. Check the registration system before you register. Sample data · version mock-1",
@@ -79,7 +80,7 @@ test("setup → modules → timetable → export", async ({ page }) => {
 });
 
 test("an unknown share code shows the error state", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/setup");
   await page.getByRole("textbox", { name: "Share code" }).fill("BACMODS-ZZZZZ");
   await page.getByRole("button", { name: "Load plan" }).click();
   await expect(page.getByText("That code doesn't match a saved plan. Check it and try again.")).toBeVisible();
@@ -87,7 +88,7 @@ test("an unknown share code shows the error state", async ({ page }) => {
 });
 
 test("a known share code loads that plan", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/setup");
   await page.getByRole("textbox", { name: "Share code" }).fill("bacmods-7kq2x");
   await page.getByRole("button", { name: "Load plan" }).click();
   await expect(page).toHaveURL(/\/modules$/);

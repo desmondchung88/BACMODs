@@ -121,6 +121,7 @@ One set of components serves every width. Breakpoints are the Tailwind defaults,
 - **Modules.** Two columns with a 24 px gap. The left column (26–30 rem wide, 416–480 px) holds the summary, Auto-pick, module cards and Add a module. The right column is a live week preview: the week switcher and the same week grid as the Timetable screen, sticky at the top of the viewport while the left column scrolls. Picking a section updates the preview at once, and clashes show there with the same outline and icon. The preview is not shown below 1024 px.
 - **Export.** Two columns: the section list on the left, the export tiles (calendar, share code) on the right.
 - **Setup.** Stays a compact centred card, 480 px wide, on the page background, with its own white surface, 12 px radius and 1 px border.
+- **Authentication.** Use the same compact column as Setup, with a white card, 12 px radius and 1 px border at every width.
 - **Sheets.** The Setup sheet and Share sheet open as centred dialogs, 480 px wide at most, with 12 px radius (16 px for the Share sheet) on all four corners and no drag handle. They keep the same content, scrim, focus trap and Escape behaviour.
 - **Hover.** The hover states in §7 apply on desktop.
 
@@ -149,10 +150,22 @@ The Components page contains **42 named components and component sets**, countin
 
 ## 7. States
 
-On a first visit to any planner page, open Setup before showing the timetable, module choices
-or export controls. After the student confirms their programme, intake and trimester or loads
-a valid share code, return to the requested page. A saved plan or a valid share link supplies
-the setup automatically. Starting from the home page opens Modules after setup.
+**Real-data pilot.** Signed-out students see Sign in or Register before the existing
+**Plan your BAC timetable** Setup page. Registration takes a school email and password, then
+asks for the one-time code sent to the student's school inbox. Returning students sign in with
+their verified school email and password. Supabase Auth manages these steps and the session.
+
+After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
+to collect programme, intake and trimester. A valid share link can supply those choices after
+sign-in. Return to the requested planner page after Setup, or open Modules when starting from the
+home page. On browser reopen, a valid session lets the student resume directly. If sign-in is
+required again, restore the same account's plan after it succeeds.
+
+**Mock-data shell.** The home page opens the Sign in preview. Its Register link opens registration.
+The email verification screen is available at `/verify-email` for review. Supabase will open that
+step after registration is connected. Account inputs and submit buttons are disabled until Supabase
+Auth is available. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
+Setup to load or review the shared plan.
 
 | State | Source treatment and implementation guidance |
 | --- | --- |
@@ -173,7 +186,7 @@ The following states are not drawn in Figma. Build them from existing components
 | New dataset version | Info Banner on the Modules and Timetable screens: "Timetable updated on [date]". If a chosen section no longer exists, its Class row shows the warning pair and "Section removed — pick again" when alternatives exist, or "No sections available" when the lesson type has no sections. |
 | Offline | The last loaded plan and dataset stay usable. Show a Toast "You're offline. Showing saved timetable". Share code import and Copy share code are disabled with that reason in the helper text. |
 | Invalid share code | Covered by the Text input Error state. Message: "That code doesn't match a saved plan. Check it and try again." |
-| Curriculum unavailable | Show an Info Banner on Modules: "Curriculum for AY25 · Y1T2 is unavailable. You can still add modules below." Use the current intake and term. Keep module search available. |
+| Curriculum unavailable | Show an Info Banner on Modules: "Curriculum for AY25 · Y1T2 is unavailable." Use the current intake and term. Offer module choices only when the matching curriculum is available. |
 | No modules this term | Modules screen shows the empty Optional card treatment ("No optional modules in Y1T2.") for each empty group. |
 | Saturday classes | Day tabs show Mon–Fri. Add a Sat tab, and a Sat column in Week view, only when the plan has a Saturday session that term. |
 
@@ -209,6 +222,10 @@ Wording added while building the S1 shell on mock data, where §7 has no string 
 
 | Where | Copy |
 | --- | --- |
+| Sign in | Heading and action "Sign in" · "Use your SIT email and BACMODS password." · fields "SIT email" and "Password" · "New to BACMODS?" with link "Register" |
+| Registration | Heading "Register" · "Create a BACMODS account with your SIT email." · fields "SIT email" and "Password" · email helper "Use an @sit.singaporetech.edu.sg email address." · action "Create account" · "Already registered?" with link "Sign in" |
+| Email verification | Heading "Verify your email" · "After registering, enter the six-digit code from your SIT Outlook inbox." · field "Verification code" · action "Verify email" · link "Back to registration" |
+| Account preview | Info Banner "Account access is coming soon." · secondary action "Open sample planner" |
 | Setup heading and intro | "Plan your BAC timetable" · "Choose your intake and trimester, pick a section for each class and spot clashes before you register." |
 | Setup primary action | "Start planning" |
 | Setup sheet title and action | "Your plan" · "Update plan" |

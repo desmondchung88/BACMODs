@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // AGENTS.md is maintained by hand; docs/AGENT_GUIDE.md covers the Next.js docs note.
   agentRules: false,
+  redirects() {
+    // Existing sample planner links used the root before it became the sign-in screen.
+    return ["share", "next"].map(key => ({
+      source: "/",
+      has: [{ type: "query" as const, key }],
+      destination: "/setup",
+      permanent: false,
+    }));
+  },
   turbopack: {
     rules: {
       "*.css": {

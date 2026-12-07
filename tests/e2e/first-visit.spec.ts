@@ -14,7 +14,7 @@ for (const path of ["/export", "/modules", "/timetable"]) {
   test(`a first visit to ${path} requires Setup, then restores the destination`, async ({ page }) => {
     const destination = path + "?from=bookmark#saved";
     await page.goto(destination);
-    await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("next") === destination);
+    await expect(page).toHaveURL(url => url.pathname === "/setup" && url.searchParams.get("next") === destination);
     await expect(page.getByRole("button", { name: /^Plan: BAC,/ })).toHaveCount(0);
     await page.getByRole("combobox", { name: "Intake" }).selectOption("AY25");
     await page.getByRole("button", { name: "Start planning" }).click();
