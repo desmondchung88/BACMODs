@@ -121,6 +121,7 @@ One set of components serves every width. Breakpoints are the Tailwind defaults,
 - **Modules.** Two columns with a 24 px gap. The left column (26–30 rem wide, 416–480 px) holds the summary, Auto-pick, module cards and Add a module. The right column is a live week preview: the week switcher and the same week grid as the Timetable screen, sticky at the top of the viewport while the left column scrolls. Picking a section updates the preview at once, and clashes show there with the same outline and icon. The preview is not shown below 1024 px.
 - **Export.** Two columns: the section list on the left, the export tiles (calendar, share code) on the right.
 - **Setup.** Stays a compact centred card, 480 px wide, on the page background, with its own white surface, 12 px radius and 1 px border.
+- **Authentication.** Use the same compact column as Setup, with a white card, 12 px radius and 1 px border at every width.
 - **Sheets.** The Setup sheet and Share sheet open as centred dialogs, 480 px wide at most, with 12 px radius (16 px for the Share sheet) on all four corners and no drag handle. They keep the same content, scrim, focus trap and Escape behaviour.
 - **Hover.** The hover states in §7 apply on desktop.
 
@@ -160,8 +161,11 @@ sign-in. Return to the requested planner page after Setup, or open Modules when 
 home page. On browser reopen, a valid session lets the student resume directly. If sign-in is
 required again, restore the same account's plan after it succeeds.
 
-**Mock-data shell.** The current entry point is Setup. The authentication screens apply to the
-real-data pilot.
+**Mock-data shell.** The home page opens the Sign in preview. Its Register link opens registration.
+The email verification screen is available at `/verify-email` for review. Supabase will open that
+step after registration is connected. Account inputs and submit buttons are disabled until Supabase
+Auth is available. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
+Setup to load or review the shared plan.
 
 | State | Source treatment and implementation guidance |
 | --- | --- |
@@ -218,6 +222,10 @@ Wording added while building the S1 shell on mock data, where §7 has no string 
 
 | Where | Copy |
 | --- | --- |
+| Sign in | Heading and action "Sign in" · "Use your SIT email and BACMODS password." · fields "SIT email" and "Password" · "New to BACMODS?" with link "Register" |
+| Registration | Heading "Register" · "Create a BACMODS account with your SIT email." · fields "SIT email" and "Password" · email helper "Use an @sit.singaporetech.edu.sg email address." · action "Create account" · "Already registered?" with link "Sign in" |
+| Email verification | Heading "Verify your email" · "After registering, enter the six-digit code from your SIT Outlook inbox." · field "Verification code" · action "Verify email" · link "Back to registration" |
+| Account preview | Info Banner "Account access is coming soon." · secondary action "Open sample planner" |
 | Setup heading and intro | "Plan your BAC timetable" · "Choose your intake and trimester, pick a section for each class and spot clashes before you register." |
 | Setup primary action | "Start planning" |
 | Setup sheet title and action | "Your plan" · "Update plan" |

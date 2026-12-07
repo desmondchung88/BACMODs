@@ -15,14 +15,18 @@ export default function AppFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function SetupFrame({ children }: { children: React.ReactNode }) {
-  return <Frame withTabs={false}>{children}</Frame>;
+export function SetupFrame({ children, homeHref }: { children: React.ReactNode; homeHref?: string }) {
+  return <Frame withTabs={false} homeHref={homeHref}>{children}</Frame>;
 }
 
-function Frame({ children, withTabs }: { children: React.ReactNode; withTabs: boolean }) {
+function Frame({ children, withTabs, homeHref }: {
+  children: React.ReactNode;
+  withTabs: boolean;
+  homeHref?: string;
+}) {
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <Header showContext={withTabs} />
+      <Header showContext={withTabs} homeHref={homeHref} />
       {withTabs ? (
         <div className="border-b border-line bg-card lg:hidden">
           <div className={`${COLUMN} lg:px-0`}>

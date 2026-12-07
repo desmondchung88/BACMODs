@@ -140,6 +140,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [x] Layout: `Header` + `ContextPill` (BAC · AY26 · Y1T2), `TabBar` (Timetable → Modules → Export)
 - [x] All four screens rendered from a typed mock dataset matching the prototype (INF1105, INF1107,
   INF2008, AAI1001, INF2006, BAC4000A)
+- [x] Render sign-in, registration and email verification screens with account controls unavailable
+  until Supabase Auth is connected. Make the sample planner accessible from the sign-in screen.
 - [x] Mobile, tablet and desktop layouts follow `design.md` §4
 - [x] Require a saved plan, completed Setup or a valid share import before opening a planner page.
   After Setup, return the student to the page they originally requested.
