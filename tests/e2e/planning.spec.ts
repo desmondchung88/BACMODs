@@ -62,6 +62,40 @@ test("search badges use the defaults applied by Add", async ({ page }) => {
   await expect(page.getByText("In plan", { exact: true })).toBeVisible();
 });
 
+test("module search narrows the list, flags a clash and says when nothing matches", async ({ page }) => {
+  await startPlanningAt(page, "/modules");
+  const search = page.getByRole("searchbox", { name: "Search by code or name" });
+  await search.fill("bac4");
+  const capstone = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Add BAC4000A" }) });
+  await expect(capstone.getByText("Clash", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add INF2006" })).toHaveCount(0);
+
+  await search.fill("zzz");
+  await expect(page.getByText("No modules match “zzz”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add BAC4000A" })).toHaveCount(0);
+});
+
+test("a phone opens on Day view, marks a clash in both views and clears it on removal", async ({ page }) => {
+  await startPlanningAt(page, "/modules");
+  await page.getByRole("button", { name: "Add BAC4000A" }).click();
+  await page.getByRole("link", { name: "Timetable" }).click();
+
+  // Day is the default below 1024 px. BAC4000A overlaps the INF1107 lecture on Tuesday.
+  await expect(page.getByRole("tablist", { name: "Day" })).toBeVisible();
+  await page.getByRole("tab", { name: /^Tue / }).click();
+  await expect(page.getByRole("tabpanel", { name: /^Tue / }).getByText("Clash", { exact: true })).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  const clashes = page.getByRole("group", { name: "Week timetable" }).getByRole("img", { name: /, clash$/ });
+  await expect(clashes).toHaveCount(2);
+
+  await page.getByRole("link", { name: "Modules" }).click();
+  await page.getByRole("button", { name: "Remove BAC4000A" }).click();
+  await page.getByRole("link", { name: "Timetable" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "OK: no clashes" })).toBeVisible();
+  await expect(clashes).toHaveCount(0);
+});
+
 test("a removed pick must be replaced even if only one section remains", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("bacmods:plan:v1", JSON.stringify({
@@ -228,6 +262,7 @@ test("a share code asks before replacing a saved plan", async ({ page }) => {
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("BACMODS-7KQ2X");
   await expect(added).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add INF2006" })).toBeVisible();
 
   await load.click();
   await setup.getByRole("button", { name: "Replace my plan" }).click();
