@@ -10,7 +10,9 @@ sees a week/day timetable with clashes flagged, can auto-pick a clash-free combi
 exports or shares the result.
 
 **Deadline:** usable before **next trimester registration** (date: _TBD — confirm_). Everything
-below is ordered so a usable product exists as early as possible; the cut line is in §5 (M4).
+below is ordered so a usable product exists as early as possible. M4 is the proposed planner
+feature cut. The professor's pilot acceptance decision is open in §7. See the
+[SRS requirements and meeting decisions](SRS.md) for the baseline against which to review changes.
 
 ## 2. Data sources and how they join
 
@@ -172,6 +174,12 @@ on mock data, so the UI isn't waiting on the real APA file.
   Supabase.
 
 ### M2 — Serving the data
+- [ ] Exercise Supabase Auth with synthetic data before any real-data pilot. Enforce the exact
+  school domain in Supabase Auth, verify the emailed code before Setup, and use a password for later
+  sign-ins. Test rejection of an outside-domain registration and an expired or incorrect code.
+- [ ] Verify that signed-out and unverified users receive no protected timetable payload, including
+  by direct request after a verified student has warmed the cache. Keep credentials out of plan
+  records, admin views, logs and test reports as described in the [agent guide](AGENT_GUIDE.md).
 - [ ] `server.ts` Supabase client (secret key, server-only)
 - [ ] Cached `getTermDataset(ay, tri)` with cache tag
 - [ ] `/api/revalidate`: check secret, revalidate tag, reject everything else
@@ -180,9 +188,10 @@ on mock data, so the UI isn't waiting on the real APA file.
 ### M3 — Setup and module picking (wire the shell to real data)
 - [ ] `SetupSheet` + setup page: programme (BAC only, "More programmes coming soon"), intake (AY26),
   trimester as year-of-study + term (Y1T2) with an "Upcoming" tag
-- [ ] Modules grouped as Mandatory · with choice / Mandatory · no choice / Optional / Not on your list;
-  summary row: credits, days on campus, earliest start, clashes
-- [ ] `AddModuleSearch` for modules not in the curriculum (Addable / Clash / In plan)
+- [ ] Confirm module eligibility with the professor (§7, question 4) before wiring selection to
+  approved data. The shell demonstrates mandatory, optional and “Not on your list” groups plus
+  module search. Apply the agreed rules to search, selection, validation and saved-plan restore.
+- [ ] Summary row showing credits, days on campus, earliest start and clashes
 - [ ] `ModuleCard` / `ClassRow` / `SectionOption`: pick a section per lesson type
 - [ ] Selection state ↔ URL ↔ localStorage; selections carry the dataset version they were made on
 - [ ] When a new trimester becomes available, offer to start a separate plan for it
@@ -195,7 +204,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] `WeekView` and `DayView`; `WeekSwitcher` uses calendar (shows recess and holidays)
 - [ ] `ClashStatus` summary; clashing sessions highlighted in views and in `SectionOption`
 - **Done when:** the student sees their real week and every clash is flagged.
-- **→ MVP-critical line for planner features. The real-data pilot also requires M7 sign-in and SIT approval.**
+- **Proposed planner feature cut.** Confirm pilot deliverables with the professor (§7, question 5).
+  Real-data release also depends on verified school access and SIT data approval.
 
 ### M5 — Auto-pick
 - [ ] Backtracking search over section choices per lesson type; prune on first clash
@@ -212,12 +222,15 @@ on mock data, so the UI isn't waiting on the real APA file.
 - (Image export dropped: it isn't in the design.)
 
 ### M7 — Launch
+- [ ] Await SIT's decision on SIT-owned Vercel and Supabase accounts for the free-tier pilot.
+  Provision hosted resources after approval. Local CI and synthetic-data testing can proceed now.
 - [ ] Supabase cloud project: link with `supabase link`, apply migrations with `supabase db push`
 - [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`
   (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a separate
   staging Supabase, never production data
-- [ ] Configure Supabase Auth for school-email registration, OTP verification and password sign-in.
-  Verify delivery to SIT inboxes and plan recovery on the same browser, including after re-sign-in.
+- [ ] On the approved hosted project, configure Supabase Auth email delivery with an approved SMTP
+  sender. Verify registration codes arrive in SIT Outlook inboxes and allow for resends during the
+  expected burst of 30–40 students. Repeat the M2 access tests before releasing real data.
 - [ ] Update SRS `NFR-PRIV-01` to allow the school email processing needed for authentication
 - [ ] Importer runs locally against the cloud Supabase and calls the Vercel `/api/revalidate` URL
 - [ ] After SIT approval and sign-in verification, import and publish the real T2 dataset and
@@ -232,6 +245,23 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 ## 6. Testing approach
 
+**CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build,
+Docker-backed Chromium Playwright tests and PR guards. Track the following work separately:
+
+- [ ] Frontend regression: extend Playwright coverage to registration, verification, sign-in,
+  Setup and plan restore. In one persistent browser profile, save A's picks, close and reopen the
+  browser, sign out, sign in as B and check B only sees B's plan. Sign back in as A and recover
+  A's picks. Repeat with an expired session.
+- [ ] Browser compatibility: exercise the main flows with Chrome, Edge and WebKit in automation.
+  Verify the workflow in current stable Safari as well as stable Chrome and Edge for the SRS.
+- [ ] Backend regression: run importer fixtures and integration tests against disposable local
+  Supabase in CI. Cover row accounting, rejected imports preserving the published version,
+  publish/revalidate, denied and verified reads with a warm cache, and auth email via a local test
+  inbox. Exercise backend routes directly as well as through Playwright.
+- [ ] Measure initial timetable generation on the acceptance laptop with the agreed pilot dataset
+  (all 10 runs ≤5 seconds). For section changes and clash highlighting, at least 95% of 50
+  interactions must finish within 1 second. Record results for the professor's acceptance review.
+
 - Unit tests (Vitest) for: xlsx parsing, code normalisation, join report, clash detection, auto-pick,
   .ics generation, share-code parsing. These are where bugs would hurt students.
 - Playwright for the main flows at phone, tablet and desktop widths. The axe checks fail on
@@ -244,7 +274,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 | Risk / question | Impact | Mitigation |
 |---|---|---|
-| Registration date is close | MVP may not finish | Prioritise M4 planner features and M7 sign-in. Auto-pick can follow |
+| Registration date is close | MVP may not finish | Prioritise M2 access tests, M4 planner features and M7 launch checks while the professor confirms pilot scope |
 | **SIT approval for the real timetable is pending** | The real-data pilot may be delayed | Continue with synthetic data and confirm which timetable data SIT permits for verified school accounts |
 | APA week format unknown (ranges, odd/even, blanks) | Wrong clashes and calendar | Study the real file first; parser tests for every format seen |
 | Module codes don't match between APA and curriculum | Missing titles/credits | Join report; manual alias map in `curriculum/aliases.json` |
@@ -256,6 +286,14 @@ Open questions:
 1. What is the T2 registration date?
 2. Does registration happen per section (so `SectionList` must match its codes exactly)?
 3. How does the APA file mark the trimester, so a yearly file can be split?
+4. **Professor decision pending — module eligibility (SYS-02).** Which optional modules and
+   Unrestricted Electives may each intake add? May a student add anything outside its configured
+   trimester list? Request one example intake with a mandatory, an optional and an ineligible
+   module, including the expected defaults, labels and add/remove behaviour.
+5. **Professor decision pending — pilot acceptance.** Which deliverables and evidence close the
+   pilot? Reconcile the M4 feature cut with the SRS Week 5 deliverables, particularly print/PDF,
+   the official enrolment link, browser compatibility and performance evidence. Confirm the place
+   of auto-pick, sharing and calendar export before scheduling them as release requirements.
 
 Answered:
 - Scope: BAC (Applied Computing) only for the first release.
