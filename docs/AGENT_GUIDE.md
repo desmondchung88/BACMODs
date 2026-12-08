@@ -168,6 +168,8 @@ notices.
 - Import with the `@/` alias for `src/`.
 - Pure logic (clash detection, auto-pick, `.ics`, share-code encoding, calendar maths) lives in
   `src/lib/` with no React or Next imports, and has Vitest tests beside it (`*.test.ts`).
+- Browser tests run on phone-size Chromium by default. Tag one `@browsers` only if it covers a main
+  journey or behaviour that differs between browsers, because the tag adds up to five more runs.
 - Components stay presentational where possible; state lives in a small number of hooks/stores.
 - Don't add a dependency without saying why in the commit or PR. Prefer what's already in the stack
   (`docs/PLAN.md` §3).
