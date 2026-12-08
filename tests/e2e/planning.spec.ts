@@ -62,6 +62,40 @@ test("search badges use the defaults applied by Add", async ({ page }) => {
   await expect(page.getByText("In plan", { exact: true })).toBeVisible();
 });
 
+test("module search narrows the list, flags a clash and says when nothing matches", async ({ page }) => {
+  await startPlanningAt(page, "/modules");
+  const search = page.getByRole("searchbox", { name: "Search by code or name" });
+  await search.fill("bac4");
+  const capstone = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Add BAC4000A" }) });
+  await expect(capstone.getByText("Clash", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add INF2006" })).toHaveCount(0);
+
+  await search.fill("zzz");
+  await expect(page.getByText("No modules match “zzz”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add BAC4000A" })).toHaveCount(0);
+});
+
+test("a phone opens on Day view, marks a clash in both views and clears it on removal", async ({ page }) => {
+  await startPlanningAt(page, "/modules");
+  await page.getByRole("button", { name: "Add BAC4000A" }).click();
+  await page.getByRole("link", { name: "Timetable" }).click();
+
+  // Day is the default below 1024 px. BAC4000A overlaps the INF1107 lecture on Tuesday.
+  await expect(page.getByRole("tablist", { name: "Day" })).toBeVisible();
+  await page.getByRole("tab", { name: /^Tue / }).click();
+  await expect(page.getByRole("tabpanel", { name: /^Tue / }).getByText("Clash", { exact: true })).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  const clashes = page.getByRole("group", { name: "Week timetable" }).getByRole("img", { name: /, clash$/ });
+  await expect(clashes).toHaveCount(2);
+
+  await page.getByRole("link", { name: "Modules" }).click();
+  await page.getByRole("button", { name: "Remove BAC4000A" }).click();
+  await page.getByRole("link", { name: "Timetable" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "OK: no clashes" })).toBeVisible();
+  await expect(clashes).toHaveCount(0);
+});
+
 test("a removed pick must be replaced even if only one section remains", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("bacmods:plan:v1", JSON.stringify({
@@ -94,7 +128,7 @@ test("a removed lesson type explains that there are no sections to pick", async 
   await expect(workshop.getByRole("button")).toHaveCount(0);
 });
 
-test("an unsupported saved term shows a setup path and no sample timetable", async ({ page }) => {
+test("an unsupported saved term shows a setup path and no sample timetable", { tag: "@layout" }, async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'bacmods:plan:v2:["BAC","AY26","Y1T3"]';
     localStorage.setItem("bacmods:plan:v2:active", key);
@@ -228,6 +262,7 @@ test("a share code asks before replacing a saved plan", async ({ page }) => {
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("BACMODS-7KQ2X");
   await expect(added).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add INF2006" })).toBeVisible();
 
   await load.click();
   await setup.getByRole("button", { name: "Replace my plan" }).click();
@@ -263,7 +298,7 @@ test("an unknown direct share link shows the field error and preserves the enter
   await expect(page.getByRole("alert").filter({ hasText: invalidCode })).toBeVisible();
 });
 
-test("clipboard feedback stays visible and announced in the share dialog", async ({ page, context }) => {
+test("clipboard feedback stays visible and announced in the share dialog", { tag: "@layout" }, async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await startPlanningAt(page, "/export");
   await page.getByRole("button", { name: /^Share code/ }).click();
@@ -339,7 +374,7 @@ async function expectReadableLanes(grid: Locator, labels: string[]) {
   }
 }
 
-test("the desktop preview and timetable fit two and three concurrent class labels", async ({ page }) => {
+test("the desktop preview and timetable fit two and three concurrent class labels", { tag: "@layout" }, async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) < 1024, "The live week preview starts at 1024 px");
   await startPlanningAt(page, "/modules");
   await page.getByRole("button", { name: "Add BAC4000A" }).click();
@@ -365,7 +400,6 @@ test("the desktop preview and timetable fit two and three concurrent class label
 });
 
 test("Monday to Friday fit a 360 px week view without cutting off labels", async ({ page }) => {
-  test.skip(page.viewportSize()?.width !== 390, "Sets its own narrow width, so one project is enough");
   await page.setViewportSize({ width: 360, height: 760 });
   await startPlanningAt(page, "/timetable");
   await page.getByRole("button", { name: "Week", exact: true }).click();
@@ -375,13 +409,15 @@ test("Monday to Friday fit a 360 px week view without cutting off labels", async
   expect(await clippedLabels(grid)).toEqual([]);
 });
 
-function clippedLabels(grid: Locator) {
-  return grid.locator(".truncate").evaluateAll((labels) =>
-    labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
+async function clippedLabels(grid: Locator) {
+  const labels = grid.locator(".truncate");
+  // Without this, a renamed class would match nothing and the check would pass.
+  await expect(labels).not.toHaveCount(0);
+  return labels.evaluateAll((elements) =>
+    elements.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent));
 }
 
 test("a day with an eight-character module code widens so the code stays whole", async ({ page }) => {
-  test.skip(page.viewportSize()?.width !== 390, "Sets its own narrow width, so one project is enough");
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto("/setup");
   await page.getByRole("combobox", { name: "Intake" }).selectOption("AY25");

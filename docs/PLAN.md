@@ -145,8 +145,9 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [x] Mobile, tablet and desktop layouts follow `design.md` §4
 - [x] Require a saved plan, completed Setup or a valid share import before opening a planner page.
   After Setup, return the student to the page they originally requested.
-- [x] Playwright smoke and regression tests at 390, 768, 1024 and 1440 px against the Docker image
-  built from the checked-out commit. The smoke flow covers setup → modules → timetable → export.
+- [x] Playwright tests against the Docker image built from the checked-out commit: all at 390 px,
+  with the main flow and other width-dependent tests also at 768, 1024 and 1440 px. The smoke flow
+  covers setup → modules → timetable → export.
 - [x] Run axe accessibility checks on all four screens, both timetable views, the Setup sheet
   and the Share dialog at 390 and 1440 px.
 - [x] Configure GitHub Actions for lint, typecheck, Vitest, production builds and Docker-backed

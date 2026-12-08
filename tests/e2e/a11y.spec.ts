@@ -17,10 +17,7 @@ async function expectAccessible(page: Page) {
 // Scan each dialog once its contents are visible, with its opening animation disabled.
 test.use({ reducedMotion: "reduce" });
 
-test.describe("Accessibility", () => {
-  test.skip(({ viewport }) => viewport?.width !== 390 && viewport?.width !== 1440,
-    "Axe scans cover the 390 px mobile and 1440 px desktop projects");
-
+test.describe("Accessibility", { tag: "@a11y" }, () => {
   for (const { path, title } of [
     { path: "/", title: "Sign in" },
     { path: "/register", title: "Register" },

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
-// Walks the S1 shell at 390, 768, 1024 and 1440 px: sign-in preview → sample setup → modules → timetable → export.
+// The main flow walks the S1 shell at 390, 768, 1024 and 1440 px: sign-in preview → sample setup → modules → timetable → export.
 // Mock data only. Run against the Docker container: `docker compose up --build -d`.
 test("the container was built from the checked-out commit", async ({ page }) => {
   test.skip(process.env.PLAYWRIGHT_EXPECT_BUILD === undefined, "Set PLAYWRIGHT_EXPECT_BUILD for Docker acceptance");
@@ -10,7 +10,7 @@ test("the container was built from the checked-out commit", async ({ page }) => 
   await expect(page.locator('meta[name="bacmods-git-commit"]')).toHaveAttribute("content", commit);
 });
 
-test("setup → modules → timetable → export", async ({ page }) => {
+test("setup → modules → timetable → export", { tag: "@layout" }, async ({ page }) => {
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
   // Sign-in preview and sample setup
   await page.goto("/");
@@ -34,16 +34,17 @@ test("setup → modules → timetable → export", async ({ page }) => {
   else await expect(headerTabs).toBeHidden();
 
   // Pick a different lab section for INF1107
-  await page.getByRole("button", { name: /Laboratory · pick one/ }).click();
+  const structures = page.getByRole("region", { name: "INF1107" });
+  await structures.getByRole("button", { name: /Laboratory · pick one/ }).click();
   // The radio is visually hidden; a student taps its label.
-  await page.locator("label", { hasText: "P2" }).click();
-  await expect(page.getByRole("radio", { name: /P2/ })).toBeChecked();
+  await structures.locator("label", { hasText: "P2" }).click();
+  await expect(structures.getByRole("radio", { name: /P2/ })).toBeChecked();
 
   if (desktop) {
     // Two columns: the live week preview sits to the right of the cards and shows the pick.
     const preview = page.getByRole("complementary", { name: "Week preview" });
     await expect(preview.getByRole("img", { name: /INF1107 LAB P2/ })).toBeVisible();
-    const card = await page.getByRole("region", { name: "INF1107" }).boundingBox();
+    const card = await structures.boundingBox();
     const aside = await preview.boundingBox();
     expect(aside!.x).toBeGreaterThan(card!.x + card!.width);
   } else {
@@ -64,7 +65,7 @@ test("setup → modules → timetable → export", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Week timetable" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()?.width);
   await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page.getByText("Week 2")).toBeVisible();
+  await expect(page.getByText("Week 2", { exact: true })).toBeVisible();
 
   // Export: section list reflects the picks, share sheet opens and closes
   await page.getByRole("link", { name: "Export" }).click();
@@ -85,13 +86,4 @@ test("an unknown share code shows the error state", async ({ page }) => {
   await page.getByRole("button", { name: "Load plan" }).click();
   await expect(page.getByText("That code doesn't match a saved plan. Check it and try again.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Share code" })).toHaveAttribute("aria-invalid", "true");
-});
-
-test("a known share code loads that plan", async ({ page }) => {
-  await page.goto("/setup");
-  await page.getByRole("textbox", { name: "Share code" }).fill("bacmods-7kq2x");
-  await page.getByRole("button", { name: "Load plan" }).click();
-  await expect(page).toHaveURL(/\/modules$/);
-  // The shared plan includes INF2006 as an added module.
-  await expect(page.getByRole("button", { name: "Remove INF2006" })).toBeVisible();
 });
