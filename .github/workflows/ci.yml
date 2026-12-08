@@ -62,17 +62,25 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Build and start the shell
+      # Chrome and Edge come with the runner image. Chromium only needs its headless shell.
+      # The browser install runs alongside the image build, with its log printed afterwards.
+      - name: Build the shell and install the browsers
         env:
           BACMODS_GIT_COMMIT: ${{ github.sha }}
-        run: docker compose up --build -d
+        run: |
+          log="$RUNNER_TEMP/playwright-install.log"
+          npx playwright install --with-deps --only-shell chromium firefox webkit > "$log" 2>&1 &
+          install=$!
+          docker compose up --build -d
+          status=0
+          wait "$install" || status=$?
+          cat "$log"
+          exit "$status"
       - name: Wait for the shell
         run: |
           curl --fail --silent --show-error --output /dev/null \
             --max-time 3 --retry 30 --retry-delay 1 --retry-max-time 90 \
             --retry-all-errors http://localhost:3000/
-      # Chrome and Edge come with the runner image. Chromium only needs its headless shell.
-      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - name: Test the checked-out build
         env:
           PLAYWRIGHT_EXPECT_BUILD: "1"
