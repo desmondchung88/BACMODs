@@ -10,7 +10,7 @@ test("the container was built from the checked-out commit", async ({ page }) => 
   await expect(page.locator('meta[name="bacmods-git-commit"]')).toHaveAttribute("content", commit);
 });
 
-test("setup → modules → timetable → export", { tag: "@layout" }, async ({ page }) => {
+test("setup → modules → timetable → export", { tag: ["@layout", "@browsers"] }, async ({ page }) => {
   const desktop = (page.viewportSize()?.width ?? 0) >= 1024;
   // Sign-in preview and sample setup
   await page.goto("/");
