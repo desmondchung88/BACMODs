@@ -5,7 +5,7 @@ const unavailable = "Curriculum for AY25 · Y1T2 is unavailable. You can still a
 const invalidCode = "That code doesn't match a saved plan. Check it and try again.";
 const offline = "You're offline. Showing saved timetable";
 
-test("legacy plans migrate and switching intakes restores each plan", async ({ page }) => {
+test("legacy plans migrate and switching intakes restores each plan", { tag: "@browsers" }, async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("bacmods:plan:v1", JSON.stringify({
       programme: "BAC", intake: "AY25", term: "Y1T2", added: ["INF2006"],
@@ -153,7 +153,7 @@ test("an unsupported saved term shows a setup path and no sample timetable", { t
   await expect(page.getByRole("button", { name: "Add INF2006" })).toBeVisible();
 });
 
-test("day tabs keep the selected weekday across weeks and support keyboard navigation", async ({ page }) => {
+test("day tabs keep the selected weekday across weeks and support keyboard navigation", { tag: "@browsers" }, async ({ page }) => {
   await startPlanningAt(page, "/timetable");
   await page.getByRole("button", { name: "Day", exact: true }).click();
   const tabs = page.getByRole("tablist", { name: "Day" });
@@ -245,7 +245,7 @@ test("direct share links load the same plan as a pasted code", async ({ page }) 
   await expect(page.getByRole("region", { name: "INF1107" }).getByText("LAB P2", { exact: true })).toBeVisible();
 });
 
-test("a share code asks before replacing a saved plan", async ({ page }) => {
+test("a share code asks before replacing a saved plan", { tag: "@browsers" }, async ({ page }) => {
   await startPlanningAt(page, "/modules");
   const added = page.getByRole("button", { name: "Remove INF2006" });
   await page.getByRole("button", { name: /^Plan: BAC,/ }).click();
@@ -399,7 +399,7 @@ test("the desktop preview and timetable fit two and three concurrent class label
   await expectReadableLanes(timetable, pair);
 });
 
-test("Monday to Friday fit a 360 px week view without cutting off labels", async ({ page }) => {
+test("Monday to Friday fit a 360 px week view without cutting off labels", { tag: "@browsers" }, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 });
   await startPlanningAt(page, "/timetable");
   await page.getByRole("button", { name: "Week", exact: true }).click();
