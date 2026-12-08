@@ -253,7 +253,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 ## 6. Testing approach
 
 **CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build,
-Docker-backed Playwright tests (Chromium, with key journeys also on Chrome, Edge and phone profiles) and PR guards.
+Docker-backed Playwright tests (Chromium, with key journeys also on Chrome, Edge, Firefox and phone profiles) and PR guards.
 Track the following work separately:
 
 - [ ] Frontend regression: extend Playwright coverage to registration, verification, sign-in,

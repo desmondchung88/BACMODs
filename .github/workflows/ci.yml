@@ -72,7 +72,7 @@ jobs:
             --max-time 3 --retry 30 --retry-delay 1 --retry-max-time 90 \
             --retry-all-errors http://localhost:3000/
       # Chrome and Edge come with the runner image. Chromium only needs its headless shell.
-      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - name: Test the checked-out build
         env:
           PLAYWRIGHT_EXPECT_BUILD: "1"

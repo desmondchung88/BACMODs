@@ -28,6 +28,7 @@ export default defineConfig({
     // Installed browsers, not Playwright's Chromium (docs/SRS.md NFR-COMP-01).
     { name: "chrome", grep: /@browsers/, use: { channel: "chrome", viewport: desktop } },
     { name: "edge", grep: /@browsers/, use: { channel: "msedge", viewport: desktop } },
+    { name: "firefox", grep: /@browsers/, use: { browserName: "firefox", viewport: desktop } },
     // Emulated phones: screen size, touch and user agent on Chromium and WebKit, not real devices.
     { name: "android", grep: /@browsers/, grepInvert: /@keyboard/, use: { ...devices["Pixel 10"] } },
     { name: "iphone", grep: /@browsers/, grepInvert: /@keyboard/, use: { ...devices["iPhone 17e"] } },
