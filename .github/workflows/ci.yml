@@ -50,6 +50,8 @@ jobs:
     # Skipped here, not by a workflow path filter, so the required check still reports success.
     if: needs.checks.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
+    # A hung browser would otherwise run until GitHub's six-hour limit.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,8 +71,8 @@ jobs:
           curl --fail --silent --show-error --output /dev/null \
             --max-time 3 --retry 30 --retry-delay 1 --retry-max-time 90 \
             --retry-all-errors http://localhost:3000/
-      # The tests run headless, so the full browser isn't needed.
-      - run: npx playwright install --with-deps --only-shell chromium
+      # Chrome and Edge come with the runner image. Chromium only needs its headless shell.
+      - run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Test the checked-out build
         env:
           PLAYWRIGHT_EXPECT_BUILD: "1"

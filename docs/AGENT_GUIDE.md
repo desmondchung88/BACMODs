@@ -37,8 +37,8 @@ Windows 10, PowerShell, Node.js LTS, npm. Supabase runs locally in Docker. The a
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest (pure logic in `src/lib/`) |
 | `docker compose up --build -d` | Serve the app on `localhost:3000` from the Docker image (`docker compose down` stops it) |
-| `npx playwright install chromium` | Install Chromium for Playwright |
-| `npm run test:e2e` | Playwright flows at 390 px; `@layout` tests also at 768, 1024 and 1440 px, `@a11y` scans also at 1440 px. `@browsers` tests also run on Chrome and Edge, which must be installed. Start the container at `localhost:3000` or set `PLAYWRIGHT_BASE_URL`. |
+| `npx playwright install chromium webkit` | Install Playwright's Chromium and WebKit |
+| `npm run test:e2e` | Playwright flows at 390 px; `@layout` tests also at 768, 1024 and 1440 px, `@a11y` scans also at 1440 px. `@browsers` tests also run on Chrome and Edge, which must be installed, and on Android and iPhone profiles (except `@keyboard` tests). Start the container at `localhost:3000` or set `PLAYWRIGHT_BASE_URL`. |
 | `npm run db:start` / `db:stop` | Local Supabase (needs Docker Desktop) |
 | `npm run db:reset` | Recreate local DB from migrations + `supabase/seed.sql` |
 
@@ -58,7 +58,7 @@ For S1 acceptance, pass the checked-out commit to the image build and enable the
 that compares the page's `bacmods-git-commit` metadata with `git rev-parse HEAD`.
 
 ```powershell
-npx playwright install chromium
+npx playwright install chromium webkit
 $env:BACMODS_GIT_COMMIT = git rev-parse HEAD
 docker compose up --build -d
 curl.exe --fail --silent --show-error --output NUL --max-time 3 --retry 30 --retry-delay 1 --retry-max-time 90 --retry-all-errors http://localhost:3000/
@@ -71,7 +71,7 @@ GitHub Actions runs `checks` on pull requests and pushes to `main`, then runs `e
 passes. A pull request that changes only Markdown (`.md`) files skips `e2e`, which still counts as a
 passing check. Both jobs use Node.js 24, cache npm downloads and check out the event SHA. On a pull
 request, that SHA identifies GitHub's test merge commit, so the Docker image stamp and Playwright's
-expected revision match. The browser job installs only Playwright's headless Chromium shell, waits
+expected revision match. The browser job installs Playwright's headless Chromium shell and WebKit, waits
 for HTTP readiness and uploads available reports and traces on failure. CI and the Docker image
 install packages without npm's audit and funding checks. [CI workflow](../.github/workflows/ci.yml)
 

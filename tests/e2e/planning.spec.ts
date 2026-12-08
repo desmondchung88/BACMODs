@@ -153,7 +153,7 @@ test("an unsupported saved term shows a setup path and no sample timetable", { t
   await expect(page.getByRole("button", { name: "Add INF2006" })).toBeVisible();
 });
 
-test("day tabs keep the selected weekday across weeks and support keyboard navigation", { tag: "@browsers" }, async ({ page }) => {
+test("day tabs keep the selected weekday across weeks and support keyboard navigation", { tag: ["@browsers", "@keyboard"] }, async ({ page }) => {
   await startPlanningAt(page, "/timetable");
   await page.getByRole("button", { name: "Day", exact: true }).click();
   const tabs = page.getByRole("tablist", { name: "Day" });

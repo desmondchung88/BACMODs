@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 const desktop = { width: 1440, height: 900 };
 
@@ -18,7 +18,7 @@ export default defineConfig({
   // Every test runs once at 390 px. Tag a test `@layout` if what it checks depends on the width,
   // so it also runs at the other sizes. Accessibility scans (`@a11y`) also run at 1440 px.
   // Tag a test `@browsers` if it depends on something each browser does itself, such as saving,
-  // dialogs, focus or fonts, so it also runs in the other browsers.
+  // dialogs, focus or fonts, so it also runs in the other browsers. Phones skip `@keyboard` tests.
   projects: [
     // Mobile first: 390 px is the design width (design.md §4).
     { name: "mobile-390", use: { viewport: { width: 390, height: 844 } } },
@@ -28,5 +28,8 @@ export default defineConfig({
     // Installed browsers, not Playwright's Chromium (docs/SRS.md NFR-COMP-01).
     { name: "chrome", grep: /@browsers/, use: { channel: "chrome", viewport: desktop } },
     { name: "edge", grep: /@browsers/, use: { channel: "msedge", viewport: desktop } },
+    // Emulated phones: screen size, touch and user agent on Chromium and WebKit, not real devices.
+    { name: "android", grep: /@browsers/, grepInvert: /@keyboard/, use: { ...devices["Pixel 10"] } },
+    { name: "iphone", grep: /@browsers/, grepInvert: /@keyboard/, use: { ...devices["iPhone 17e"] } },
   ],
 });
