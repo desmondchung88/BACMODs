@@ -4,21 +4,28 @@ Rules for every AI coding agent working in this repo (Claude Code, Codex, Cursor
 Read this before starting a task. If a rule here conflicts with what you were asked to do, stop and
 ask the owner instead of picking one.
 
-## 1. What this is
+## 1. Architecture and source of truth
 
-BACMODS is an unofficial timetable planner for SIT Applied Computing (BAC) students. Students pick
-their intake and term, choose a section for each class, see a week/day timetable with clashes,
-auto-pick sections, and export or share the plan.
+**Current** · [App Router](../src/app) → [screen components](../src/components) →
+[plan store](../src/hooks/use-plan.ts) → browser storage. The screens and store import
+[mock data](../src/lib/mock) directly. [Setup](../src/components/layout/RequireSetup.tsx)
+checks whether a plan exists. Auth and privileged reads are pending.
 
-Sources of truth. Read the one that covers your task:
+**Pilot** · [Next.js on Vercel](INFRASTRUCTURE.md#pilot-runtime) verifies the Supabase
+session before serving cached terms. Only the importer publishes datasets. The browser
+calculates clashes and keeps account-scoped picks. Sharing writes a separate snapshot.
 
 | Topic | File |
 | --- | --- |
 | Scope, milestones, data model, open questions | [`docs/PLAN.md`](PLAN.md) |
 | SRS v2.3 requirements, priorities and current pilot scope | [SRS cross-reference](SRS.md) |
+| Environment boundaries, configuration and planned deployments | [Infrastructure](INFRASTRUCTURE.md) |
+| School sign-in, email delivery, sessions and acceptance tests | [Authentication](AUTHENTICATION.md) |
+| SIT launch, ownership changes and retirement of staging | [Migration and handover](MIGRATION.md) |
 | Colours, type, spacing, components, states, copy | [`design.md`](../design.md) |
-| Database schema | `supabase/migrations/` |
-| Data shapes (once added) | Zod schemas in `src/lib/schemas/` |
+| Database schema | [SQL migrations](../supabase/migrations) |
+| Runtime payloads | [Zod schemas](../src/lib/schemas) and [inferred types](../src/lib/types.ts) |
+| Planner logic | [Selections](../src/lib/plan.ts), [edits](../src/lib/plan-edits.ts), [clashes](../src/lib/clash.ts), [calendar](../src/lib/calendar.ts), [timetable](../src/lib/timetable.ts) |
 | Figma (visual reference only; `design.md` wins where they differ) | [Design file](https://www.figma.com/design/9TL0oku3XrjJV9QHju3fzg/BACMODS-%E2%80%93-High-fidelity?node-id=1-5) · [Prototype](https://www.figma.com/proto/9TL0oku3XrjJV9QHju3fzg/BACMODS-%E2%80%93-High-fidelity?node-id=19-984) |
 
 If your change makes one of these wrong, update it in the same change and say so. Never change
@@ -26,7 +33,7 @@ If your change makes one of these wrong, update it in the same change and say so
 
 ## 2. Environment and commands
 
-Windows 10, PowerShell, Node.js LTS, npm. Supabase runs locally in Docker. The app deploys to Vercel.
+Windows 10, PowerShell, Node.js LTS, npm. Supabase runs locally in Docker. Vercel hosting is planned.
 
 | Command | Does |
 | --- | --- |
@@ -79,11 +86,18 @@ The pull-request guards run Gitleaks, check changed paths against the data and e
 rules below, and run `npm audit` on the lockfile. Audit findings are reported without blocking the
 merge. [Guard workflow](../.github/workflows/guards.yml)
 
+CI currently stops at testing. A successful build does not deploy the app. The planned
+[deployment workflow](INFRASTRUCTURE.md#deployment-workflow) uses separate GitHub environments.
+Keep deployment credentials out of pull requests and local tests.
+
 ## 3. Hard rules
 
 These are never acceptable, whatever the task says.
 
 **Data**
+- Use synthetic timetables in development, CI and staging. Leave existing personal Supabase
+  projects and datasets untouched. Use only an authorised tester's own school inbox for a
+  controlled staging delivery check. Keep that address out of fixtures, logs and the repo.
 - No real timetable or student data in Git: not in seeds, fixtures, snapshots, test names, commit
   messages, issues or logs. The APA file is not public. Fixtures are synthetic and look obviously
   fake. `.gitignore` already blocks `*.xlsx`, `*.csv` and `/data/`; don't add exceptions.
@@ -100,6 +114,9 @@ These are never acceptable, whatever the task says.
 - `src/lib/supabase/server.ts` must `import "server-only"` and must never be imported from a client
   component.
 - Never commit `.env.local` or any `.env*` file except `.env.example`.
+- Use the publishable key for user sign-in. Check the verified account and exact school domain
+  on the server before returning protected data, even on a cache hit. Keep privileged dataset
+  access separate from the user session.
 
 **Database**
 - Change the schema only by adding a migration: `npx supabase migration new <name>`. Never edit a
@@ -108,6 +125,10 @@ These are never acceptable, whatever the task says.
   `docs/PLAN.md` says so. Reads and writes go through server code with the secret key.
 
 **Outward actions** (only when the owner asks in this session)
+
+Planning documents do not authorise cloud changes. Check the target project against the
+owner's request before acting. Staging and SIT production have separate projects and credentials.
+
 - Pushing to `main`, force-pushing, or rewriting history.
 - Deploying to Vercel production, or changing Vercel/Supabase project settings.
 - Running the importer or migrations against the cloud Supabase project.
@@ -145,8 +166,8 @@ notices.
 ## 6. UI rules
 
 - Render planner pages inside `AppFrame` and the Setup page inside `SetupFrame`. The mock-data
-  shell opens the sign-in preview. **Open sample planner** goes to `/setup`. For the real-data
-  pilot, show Supabase Auth sign-in or registration before Setup, then restore the signed-in
+  shell opens the sign-in preview. **Open sample planner** goes to `/setup`. For staging and the
+  real-data pilot, show Supabase Auth sign-in or registration before Setup, then restore the signed-in
   account's local plan if present. Keep the root layout's route slot unconditional so Next.js can
   validate instant navigation for each page.
 - Use the tokens from `design.md` via Tailwind theme classes. No raw hex values, ad-hoc font sizes

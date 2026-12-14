@@ -1,0 +1,87 @@
+# BACMODS architecture
+
+**Current runtime** · Next.js imports [synthetic datasets and shares](../src/lib/mock).
+[Planner state](../src/hooks/use-plan.ts) lives in the browser. The database migration exists,
+but the [server client](../src/lib/supabase/server.ts) is empty, the
+[revalidation route](../src/app/api/revalidate/route.ts) returns 501 and `importer/` is a scaffold.
+
+## Pilot runtime
+
+```text
+Browser
+  ├─ plan edits ───────► localStorage
+  ├─ sign-in ──────────► Supabase Auth ── SMTP ──► SIT Outlook
+  └─ session cookie ───► Next.js on Vercel
+                           ├─ verify user ──► Supabase Auth
+                           ├─ term cache ───► Postgres / published_datasets
+                           └─ share routes ─► Postgres / share_codes
+
+Local importer
+  ├─ validate APA + curriculum + calendar ──► unpublished term version
+  └─ publish ──► switch active version ──► POST /api/revalidate
+```
+
+- **Read path.** Next.js checks [access](AUTHENTICATION.md) on every request before serving
+  a term, including cache hits. Only published term data is shared across users. Session
+  responses and cookies stay out of shared caches.
+- **Write path.** Section picks, clash detection and saved plans stay in the browser.
+  Explicit sharing writes a validated snapshot through a rate-limited server route.
+- **Publication.** Each import creates a new version. A separate publish operation switches
+  the active version and invalidates `dataset:<ay>-<tri>`. Code releases and timetable
+  publication are independent. [Data contracts and importer](PLAN.md#4-architecture)
+
+## Environments
+
+One repository supplies two independent hosted stacks. The target budget is $0 per month
+with no custom domain. SIT ownership, sender approval and real-data release are pending.
+
+| Target | Runtime and storage | Audience and data | Mail |
+| --- | --- | --- | --- |
+| Local / CI | Next.js, Docker, disposable Supabase for planned auth tests | Synthetic fixtures and accounts | Local Mailpit |
+| Staging | Dedicated BACMODS Vercel and Supabase projects | Approved testers, synthetic timetables only | Dedicated Gmail over SMTP |
+| Production | Separate SIT-owned Vercel and Supabase projects | Verified students, approved publications | SIT-approved sender |
+
+The staging mailbox doubles as the project registration contact. Existing personal projects
+and datasets are outside this architecture. [Ownership and migration](MIGRATION.md)
+
+## Deployment workflow
+
+| Event | Current CI | Planned delivery |
+| --- | --- | --- |
+| Pull request | [CI](../.github/workflows/ci.yml) and [guards](../.github/workflows/guards.yml). Markdown-only PRs skip browser tests. | No deployment or access to deployment credentials. |
+| Push to `main` | `checks` then `e2e` | Both must pass on that SHA before the `staging` job deploys it. |
+| SIT release | No release job | Manual approval of a tested revision in `production`, rebuilt with SIT configuration. |
+
+GitHub Actions will call the [Vercel CLI](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel)
+using an environment token. This keeps deployment independent of a maintainer's GitHub login
+and avoids a second automatic deployment through Vercel's Git integration. The personal repo
+owner controls [environments and their secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+Collaborators can edit workflow code through PRs.
+
+**Staging protection.** The GitHub `staging` environment must allow only the `main` branch
+and no tags under [deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
+This restriction applies independently of the workflow's push and CI checks.
+
+**Vercel terminology.** The proposed staging URL is the Production domain of the staging
+project. Vercel uses Production for the [first deployment](https://vercel.com/docs/deployments/environments)
+and [Standard Protection](https://vercel.com/docs/deployment-protection) leaves that domain
+public. The staging app must enforce tester access even on its main URL. SIT has its own project.
+
+## Configuration boundaries
+
+The [application template](../.env.example) covers Next.js and importer variables only.
+GitHub environment secrets and Supabase Auth settings, including SMTP credentials, stay
+outside `.env.example`. M2 will add the missing application variables.
+
+| Scope | Configuration |
+| --- | --- |
+| GitHub environment, per target | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
+| Next.js runtime | `APP_URL`, `AUTH_ENABLED`. Both hosted targets require auth. |
+| Browser | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Auth |
+| Server and authorised importer | `SUPABASE_URL` for the same project, `SUPABASE_SECRET_KEY` for database access, `REVALIDATE_SECRET` for cache invalidation |
+| Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for the exact domain `sit.singaporetech.edu.sg`, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |
+
+**Database access.** [Data API](https://supabase.com/docs/guides/api/securing-your-api) on,
+automatic grants off, automatic RLS on. [Migrations](../supabase/migrations) also enable RLS
+explicitly. Browser roles have no dataset grants. Server access depends on the required
+`service_role` table and sequence privileges, which need verification with automatic grants off.
