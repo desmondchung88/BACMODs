@@ -150,10 +150,13 @@ The Components page contains **42 named components and component sets**, countin
 
 ## 7. States
 
-**Real-data pilot.** Signed-out students see Sign in or Register before the existing
+**Planned staging and real-data pilot.** Signed-out users see Sign in or Register before the existing
 **Plan your BAC timetable** Setup page. Registration takes a school email and password, then
 asks for the one-time code sent to the student's school inbox. Returning students sign in with
 their verified school email and password. Supabase Auth manages these steps and the session.
+Both hosted environments hide **Open sample planner**. Staging is limited to authorised testers
+using synthetic timetables. The [access model](docs/AUTHENTICATION.md) covers verification
+retries, recovery and sign-out. Their UI states and copy are pending.
 
 After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
 to collect programme, intake and trimester. A valid share link can supply those choices after

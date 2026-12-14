@@ -1,6 +1,6 @@
 # BACMODS — Project Plan
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-14_
 
 ## 1. What we're building
 
@@ -13,6 +13,14 @@ exports or shares the result.
 below is ordered so a usable product exists as early as possible. The pilot spans M1–M7,
 including auto-pick, sharing, calendar export and the acceptance checks in §6. See the
 [SRS requirements and pilot scope](SRS.md) for requirement IDs and priorities.
+
+### Current position
+
+| Status | Scope |
+| --- | --- |
+| Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI and the dataset migration |
+| Next · M2 | [School sign-in](AUTHENTICATION.md) against local Supabase, then [isolated staging](INFRASTRUCTURE.md). Auth can proceed independently of the importer. |
+| Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). The Gmail mailbox exists. Hosted services and delivery remain unverified. |
 
 ## 2. Data sources and how they join
 
@@ -42,8 +50,9 @@ Notes and decisions:
   a replacement. Preserve their other picks in both cases.
 - **Intake decides curriculum:** a student who entered in AY2025 follows the AY2025 structure even
   when taking classes in AY2026. Setup must ask for intake AY, not just current AY.
-- **Calendar:** encode each trimester as `{ ay, trimester, week1Monday, recessWeeks[], holidays[] }`
-  in `calendar/<AY>.json`. This turns APA week numbers into real dates (week switcher, .ics export).
+- **Calendar:** planned `calendar/<AY>.json` inputs cover each trimester, recess and public
+  holidays. The current [calendar schema](../src/lib/schemas/dataset.ts) models the first
+  Monday, teaching-week count and recess breaks. Holiday handling is pending.
 - **Code normalisation:** normalise codes before joining (trim, uppercase, strip spaces). The importer
   must print a **join report**: APA codes with no curriculum entry, and curriculum modules with no
   APA classes this term. Never silently drop rows.
@@ -59,69 +68,38 @@ Notes and decisions:
 | Styling | Tailwind CSS v4 | Design tokens from `design.md` go in `@theme` in `globals.css`; Inter via `next/font` |
 | Schema / validation | Zod | One schema shared by importer (validate before insert), server (parse the jsonb) and client (parse share payloads) |
 | Importer | exceljs | Reads the APA `.xlsx` |
-| Data / hosting | Supabase (cloud) + Vercel | |
+| Data / hosting | Supabase + Vercel | Dedicated BACMODS staging and separate SIT production projects |
+| Delivery | GitHub Actions + Vercel CLI | Existing CI, planned automatic staging and manually approved production |
 | Tests | Vitest (logic), Playwright (key flows at 390, 768, 1024 and 1440 px) | |
 | Design | `design.md` | Single source of truth. Figma is a visual reference for layout and flows, not kept in sync |
 
 ## 4. Architecture
 
-```
-APA .xlsx ─┐
-curriculum/<AY>.json ─┼─► importer (Node/TS CLI) ─► validate + join report
-calendar/<AY>.json ─┘          │
-                               ▼
-                 published_datasets (Supabase, server-only)
-                               │  publish = flip is_published + POST /api/revalidate
-                               ▼
-            Next.js server components (cached, tag per term)
-                               │  one JSON payload per term
-                               ▼
-            Client: selections in URL + localStorage, clash check, auto-pick, export
-```
+[Runtime diagram](INFRASTRUCTURE.md#pilot-runtime) · [Account isolation](AUTHENTICATION.md#browser-state) ·
+[Deployment triggers](INFRASTRUCTURE.md#deployment-workflow)
 
-- **Importer** (`importer/`): TypeScript CLI. `import <file.xlsx> --ay 2026 [--tri T2]` → parse,
-  normalise, join, validate, insert as new unpublished version(s). Without `--tri`, a yearly file is
-  split into one version per trimester found in it. `publish --ay --tri --version`
-  → flip `is_published` (the partial unique index already enforces one per term) → call
-  `/api/revalidate` with `REVALIDATE_SECRET`.
-- **Server:** `src/lib/supabase/server.ts` reads with the secret key (never shipped to the browser).
-  Term data is fetched in a cached function tagged `dataset:<ay>-<tri>`, which `/api/revalidate`
-  invalidates. The browser only ever receives the joined, published payload.
-- **Client state:** plans are saved on this device in localStorage by Supabase account ID, programme,
-  intake and trimester. Restore that account's saved plan after the browser reopens, prompting the
-  student to sign in again if their session has expired. When a new trimester is published, offer
-  to start a separate plan so students can return to their existing picks later.
-- **Share codes:** the design uses short codes like `BACMODS-7KQ2X`, which are too short to carry a
-  plan, so they need server storage: a `share_codes` table (code → programme, intake, term, dataset
-  version, selections; no personal data) written by a Next.js route handler with rate limiting.
-  The import field also accepts a link, so the link form can be `/?share=<code>`.
-- **Auth for the real-data pilot:** Supabase Auth manages registration, email verification, sign-in
-  and sessions. Students register with an `@sit.singaporetech.edu.sg` email and a password, then
-  enter a one-time code sent to that inbox. Returning students sign in with their verified school
-  email and password. Registration and sign-in come before Setup. After sign-in, students resume
-  their saved plan on this browser or go through Setup. SIT approval is pending for real data.
+### Data contracts
 
-### Core types (`src/lib/types.ts`)
+The Zod schemas define the runtime payloads. [types.ts](../src/lib/types.ts) re-exports
+their inferred types. The pilot extends these contracts as follows.
 
-```ts
-// From the prototype: Lecture LEC, Lectorial LTR, Tutorial TUT, Laboratory LAB, Quiz QUIZ,
-// Workshop WKS. Confirm against real APA values.
-type LessonType = "LEC" | "LTR" | "TUT" | "LAB" | "QUIZ" | "WKS" | string;
-// A section can have several sessions on different weeks ("Thu 09:00 · wk 12–13 Mon 18:00").
-// venue null → "Venue TBA".
-interface Session { day: 1|2|3|4|5|6; start: string; end: string; venue: string | null; weeks: number[] }
-// fixed = only one section exists (lock icon); otherwise the student picks one.
-interface Section { id: string; lessonType: LessonType; sessions: Session[] }
-interface Module {
-  code: string; title: string; credits: number;
-  sections: Section[];                      // empty = offered in curriculum, no classes this term
-}
-interface CurriculumEntry { code: string; programme: string; intakeAy: number;
-  year: number; trimester: "T1"|"T2"|"T3"; kind: "mandatory" | "elective" }
-interface TermDataset { ay: number; trimester: string; version: string;
-  calendar: TermCalendar; modules: Record<string, Module>; curriculum: CurriculumEntry[] }
-interface Selection { [moduleCode: string]: { [lessonType: string]: string /* section id */ } }
-```
+| Contract | Current model | Planned change |
+| --- | --- | --- |
+| [TermDataset](../src/lib/schemas/dataset.ts) | Versioned term, publication date, calendar, module catalogue and curriculum. Each section has one or more sessions with teaching weeks. | M1 validates imports. M2 parses the published JSON on the server. |
+| [Plan](../src/lib/schemas/plan.ts) | Programme, intake, term and module choices. A selection maps module code and lesson type to a section ID. | M2 scopes local storage by account. M3 records the dataset version and reconciles changed sections. |
+| [SharePayload](../src/lib/schemas/plan.ts) | Subset of plan fields, currently resolved from [mock shares](../src/lib/mock/shares.ts). | M6 stores versioned snapshots in `share_codes`. The server resolves short codes and `/?share=<code>` links without student identifiers. |
+
+### Import and publication
+
+The proposed local CLI has three operations. `import <file.xlsx> --ay 2026 [--tri T2]`
+normalises the inputs from §2 and produces a join report plus an unpublished version
+per term. `diff` compares versions. `publish --ay --tri --version` switches the active
+version and calls `/api/revalidate` with `REVALIDATE_SECRET`.
+
+The [database migration](../supabase/migrations/20261113071935_published_datasets.sql)
+enforces at most one published version per academic year and trimester. Intake determines
+curriculum eligibility within that dataset. A student's saved choices remain local across
+term updates and are reconciled against the current version.
 
 ## 5. Milestones
 
@@ -154,7 +132,7 @@ on mock data, so the UI isn't waiting on the real APA file.
   Playwright. Add pull-request guards for secrets and private data paths.
 - [ ] Verify the CI and guard jobs on the first GitHub pull request with these workflows.
 - **Done when:** `docker compose up --build` serves a shell that clicks through like the Figma prototype,
-  with tokens and states as specified in `design.md`. Deploying to Vercel moves to M7.
+  with tokens and states as specified in `design.md`. Staging follows in M2 and SIT launch in M7.
 
 ### M0 — Get the real inputs (start now, blocks M1)
 - [ ] One real APA Excel file to study column names, lesson-type values, week formats (kept out of git)
@@ -173,20 +151,40 @@ on mock data, so the UI isn't waiting on the real APA file.
 - [ ] Insert unpublished version; `publish` command; seed synthetic dataset into `seed.sql`
 - [ ] `diff` command: what changed between two versions of a term (sections added/removed/moved),
   so whoever publishes can see the effect of a re-issued file
-- **Done when:** `npm run import` on the real file gives a clean report and a row per term in local
-  Supabase.
+- **Done when:** synthetic workbooks pass locally and, once authorised, `npm run import` on the
+  approved real file gives a clean report and one row per term in an isolated local Supabase
+  instance for acceptance. Keep this separate from development, CI and hosted staging.
 
-### M2 — Serving the data
-- [ ] Exercise Supabase Auth with synthetic data before any real-data pilot. Enforce the exact
-  school domain in Supabase Auth, verify the emailed code before Setup, and use a password for later
-  sign-ins. Test rejection of an outside-domain registration and an expired or incorrect code.
+### M2 — Authentication, staging and serving the data
+
+**Authentication** · [Access model and acceptance criteria](AUTHENTICATION.md)
+
+- [ ] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
+  Enable email confirmation locally and test with the local inbox.
+- [ ] Enforce the exact domain `sit.singaporetech.edu.sg` in Supabase Auth's Before User Created
+  hook. Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
+  Test direct signup outside the domain and rejection of expired or incorrect codes.
+- [ ] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
+  and share links. Isolate saved plans and in-memory state for each account.
+
+**Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
+
+- [x] Document environment boundaries, authentication tests, release responsibilities and handover.
+- [ ] Confirm the account owners, project targets, tester access and recovery arrangements.
+- [ ] Verify Gmail SMTP delivery and recovery in an authorised SIT Outlook inbox.
+- [ ] Restrict the GitHub `staging` environment to the `main` branch only. Deploy the tested
+  commit after CI passes. Verify that tags, other branches, PRs and failed builds cannot deploy.
+
+**Data serving.** This part depends on M1.
+
 - [ ] Verify that signed-out and unverified users receive no protected timetable payload, including
   by direct request after a verified student has warmed the cache. Keep credentials out of plan
   records, admin views, logs and test reports as described in the [agent guide](AGENT_GUIDE.md).
 - [ ] `server.ts` Supabase client (secret key, server-only)
 - [ ] Cached `getTermDataset(ay, tri)` with cache tag
 - [ ] `/api/revalidate`: check secret, revalidate tag, reject everything else
-- **Done when:** publishing a new version updates the site without a redeploy.
+- **Done when:** the staging auth tests pass, only verified testers can retrieve protected data
+  and publishing a synthetic version updates staging without a redeploy.
 
 ### M3 — Setup and module picking (wire the shell to real data)
 - [ ] `SetupSheet` + setup page: programme (BAC only, "More programmes coming soon"), intake (AY26),
@@ -229,12 +227,13 @@ on mock data, so the UI isn't waiting on the real APA file.
 - (Image export dropped: it isn't in the design.)
 
 ### M7 — Launch
-- [ ] Await SIT's decision on SIT-owned Vercel and Supabase accounts for the free-tier pilot.
-  Provision hosted resources after approval. Local CI and synthetic-data testing can proceed now.
-- [ ] Supabase cloud project: link with `supabase link`, apply migrations with `supabase db push`
-- [ ] Vercel project: env vars `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `REVALIDATE_SECRET`
-  (secret key server-only, never `NEXT_PUBLIC_`); preview deploys use the local or a separate
-  staging Supabase, never production data
+
+[Production boundaries and handover](MIGRATION.md)
+
+- [ ] Confirm SIT ownership, funding, hosting and sender approval. Obtain separate authorisation
+  for use and publication of the real timetable.
+- [ ] Provision fresh SIT projects, apply reviewed migrations and reproduce Auth settings.
+  Configure production values and a separate GitHub `production` environment with manual approval.
 - [ ] On the approved hosted project, configure Supabase Auth email delivery with an approved SMTP
   sender. Verify registration codes arrive in SIT Outlook inboxes and allow for resends during the
   expected burst of 30–40 students. Repeat the M2 access tests before releasing real data.
@@ -244,6 +243,8 @@ on mock data, so the UI isn't waiting on the real APA file.
   spot-check it against the APA source
 - [ ] Mobile pass (most students will use phones), basic accessibility check
 - [ ] Banner: "unofficial, verify in the registration system", plus dataset version/date
+- [ ] Verify production runs independently. Transfer or retire staging and complete the
+  maintainer handover before the current team leaves.
 
 ### Later (post-registration)
 - [ ] Reopen the last saved plan and timetable offline after leaving the app
@@ -294,6 +295,8 @@ Open questions:
 1. What is the T2 registration date?
 2. Does registration happen per section (so `SectionList` must match its codes exactly)?
 3. How does the APA file mark the trimester, so a yearly file can be split?
+4. Which hosting accounts, sender and school-email processing arrangements will SIT approve?
+5. Who will own the repository and recovery methods after handover? Will SIT retain staging?
 
 Answered:
 - Scope: BAC (Applied Computing) only for the first release.

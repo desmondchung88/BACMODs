@@ -34,14 +34,19 @@ Keep the ERD deferred while data approval is pending.
 - **Access.** The team approved Supabase Auth before Setup. Registration is restricted to the exact
   domain `sit.singaporetech.edu.sg`. Supabase verifies mailbox access with a one-time code sent to
   the student's SIT Outlook inbox. Returning students use their verified email and password.
-  Document this change to §2.3 and NFR-PRIV-01 with the professor.
+  The [authentication plan](AUTHENTICATION.md) includes resends, password recovery,
+  session expiry and sign-out. Document this change to §2.3 and NFR-PRIV-01 with the
+  professor. The original baseline above remains unchanged pending that review.
 - **Plan recovery.** Supabase manages session persistence. Save timetable choices separately in
   browser storage scoped to the signed-in account, programme, intake and trimester. Reopening the
   same browser or signing back in after expiry restores that account's plan. The detailed flow is
   in [design.md §7](../design.md#7-states).
-- **Data and hosting.** Continue the frontend shell and local regression work with synthetic data.
-  SIT approval to release real timetable data and approval for SIT-owned Vercel and Supabase
-  accounts are separate pending decisions. Free tiers are the planning assumption.
+- **Data and hosting.** The team chose isolated staging with synthetic timetables and
+  controlled test accounts. A tester's school email is personal data. Include the
+  authentication provider, mail delivery, account identifiers in browser storage and
+  retention in the privacy review. Keep test evidence free of credentials and identifiers.
+  SIT approval for real timetable release, school-owned hosting and the production sender
+  remains pending. See [infrastructure](INFRASTRUCTURE.md) and [handover](MIGRATION.md).
 - **Delivery.** The pilot covers setup, eligible module selection, timetable generation, clash
   highlighting, browser save/restore, auto-pick, plan sharing, print/PDF, iCalendar export and
   official enrolment guidance. Document what a student sends when sharing a plan in the
