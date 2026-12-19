@@ -5,6 +5,11 @@
 but the [server client](../src/lib/supabase/server.ts) is empty, the
 [revalidation route](../src/app/api/revalidate/route.ts) returns 501 and `importer/` is a scaffold.
 
+**Staging demonstration** · The first hosted release will use Supabase for authentication
+and tester eligibility. Next.js will continue to load the bundled synthetic timetable.
+Leave `published_datasets` empty until the [later integration phase](PLAN.md#delivery-sequence).
+The diagram below shows the full pilot, including that later data path.
+
 ## Pilot runtime
 
 ```text
@@ -36,7 +41,8 @@ Local importer
 ## Environments
 
 One repository supplies two independent hosted stacks. The target budget is $0 per month
-with no custom domain. SIT ownership, sender approval and real-data release are pending.
+with no custom domain. [Production ownership](MIGRATION.md#production-ownership), sender
+approval and real-data release are pending.
 
 | Target | Runtime and storage | Audience and data | Mail |
 | --- | --- | --- | --- |
@@ -44,7 +50,13 @@ with no custom domain. SIT ownership, sender approval and real-data release are 
 | Local integration | Disposable [Supabase in Docker](AGENT_GUIDE.md#2-environment-and-commands) for migration and auth work | Synthetic fixtures and accounts | Local Mailpit |
 | GitHub Actions | Docker-backed Playwright and disposable local Supabase | Synthetic fixtures and accounts | Mailpit, no external delivery |
 | Shared staging | Dedicated BACMODS Vercel and Supabase projects | Individually approved students and staff, synthetic timetables only | BACMODS Gmail over SMTP |
-| Production | Separate SIT-owned Vercel and Supabase projects | Verified users within SIT's approved scope, approved publications | SIT-approved sender |
+| Production | Separate Vercel and Supabase projects under SIT-approved ownership | Verified users within SIT's approved scope, approved publications | SIT-approved sender |
+
+**Project pairing.** Configure the `bacmods-staging` Vercel project to use only the
+`bacmods-staging` Supabase project. Connect the production Vercel project only to its
+own production Supabase project. Target each Vercel project from its own GitHub environment.
+Keep credentials, build variables and runtime configuration separate even if the same
+provider accounts administer both pairs.
 
 **Eligibility boundary.** Both the signup hook and Next.js use the [policy for their own
 project](AUTHENTICATION.md#eligibility-by-environment). Staging checks the exact student or
@@ -90,7 +102,7 @@ This restriction applies independently of the workflow's push and CI checks.
 **Vercel terminology.** The proposed staging URL is the Production domain of the staging
 project. Vercel uses Production for the [first deployment](https://vercel.com/docs/deployments/environments)
 and [Standard Protection](https://vercel.com/docs/deployment-protection) leaves that domain
-public. The staging app must enforce tester access even on its main URL. SIT has its own project.
+public. The staging app must enforce tester access even on its main URL.
 
 ## Configuration boundaries
 

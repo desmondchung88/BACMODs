@@ -116,10 +116,13 @@ These are never acceptable, whatever the task says.
   data. Start the list empty. Operators enter addresses directly in staging. Never request real
   addresses in chat or put them in migrations, seeds, environment variables, logs, screenshots
   or PRs. Use synthetic accounts and a local inbox for automated tests.
-- No real timetable or student data in Git: not in seeds, fixtures, snapshots, test names, commit
-  messages, issues or logs. The APA file is not public. Fixtures are synthetic and look obviously
-  fake. `.gitignore` already blocks `*.xlsx`, `*.csv` and `/data/`; don't add exceptions.
-- Don't paste real APA rows into prompts for other tools or services.
+- Keep real APA workbooks, programme structure PDFs, screenshots of those sources and
+  extracted records outside the local checkout, including ignored paths. Handle them only
+  in an authorised workspace. Keep private material and student data out of Git, issues,
+  PRs, logs, test evidence and prompts to other tools or services.
+- Use clearly synthetic examples in docs, fixtures, seeds and snapshots. Keep the existing
+  ignore rules for `*.xlsx`, `*.csv` and `/data/`. The bundled timetable schema is provisional
+  for production. Follow the [delivery sequence](PLAN.md#delivery-sequence) for the demo.
 
 **Secrets**
 - Supabase Auth owns passwords, verification codes and sessions. Keep plaintext passwords, OTPs,

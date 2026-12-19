@@ -1,6 +1,6 @@
 # BACMODS — Project Plan
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-19_
 
 ## 1. What we're building
 
@@ -9,9 +9,9 @@ their intake and trimester, gets the modules that apply to them, chooses a class
 sees a week/day timetable with clashes flagged, can auto-pick a clash-free combination, and
 exports or shares the result.
 
-**Deadline:** usable before **next trimester registration** (date: _TBD — confirm_). Everything
-below is ordered so a usable product exists as early as possible. The pilot spans M1–M7,
-including auto-pick, sharing, calendar export and the acceptance checks in §6. See the
+**Provisional target** · Weeks 5–6 of AY2026 T2 (1–14 February 2027), subject to professor
+feedback, SIT approvals and acceptance checks. Confirm the registration date separately.
+The pilot spans M1–M7, including auto-pick, sharing and calendar export. See the
 [SRS requirements and pilot scope](SRS.md) for requirement IDs and priorities.
 
 ### Current position
@@ -23,7 +23,25 @@ including auto-pick, sharing, calendar export and the acceptance checks in §6. 
 | Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. The [email limits](AUTHENTICATION.md#staging-settings) were saved and the signup and recovery templates configured. Deployment, inbox delivery and recovery remain unverified. |
 | Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). |
 
+### Delivery sequence
+
+1. **Staging demonstration.** Deploy tested `main` builds automatically to Vercel. Use hosted
+   Supabase Auth, the private tester list and SMTP for verification and recovery. Keep the
+   planner on [bundled synthetic data](../src/lib/mock/dataset.ts). The initial migrations
+   leave `published_datasets` empty. No importer or timetable query is needed for the demo.
+2. **Professor review.** Demonstrate staging and confirm scope, privacy requirements,
+   hosting and the proposed data sources. The team still needs to agree on the production schema.
+3. **Data pipeline.** Finalise the schema and validate imports, revisions and publication
+   using synthetic fixtures. Keep real input handling within the approved process in M0–M1.
+4. **Integration.** Connect protected term reads to the planner and complete M3–M6.
+   Exercise publication on staging with synthetic versions only.
+5. **Launch.** Verify the approved production projects, data and acceptance criteria in M7
+   before opening access to students.
+
 ## 2. Data sources and how they join
+
+These are expected inputs. The [current schema](../src/lib/schemas/dataset.ts) supports the
+synthetic planner and remains provisional for production. Confirm formats and mappings in M0.
 
 | Source | Format | Gives us | Lacks |
 |---|---|---|---|
@@ -37,14 +55,16 @@ Notes and decisions:
 - **Scope: BAC only.** Only the Applied Computing programme structure is extracted. The data model
   keeps a `programme` field so other programmes can be added later without a migration, but the UI
   doesn't show a programme picker.
-- **Programme structure PDFs:** there are only two, so don't build a general PDF parser. Extract the
-  BAC structure from each once into a reviewed, committed `curriculum/<AY>.json` (script-assisted,
-  then hand-checked). Re-do when a new AY PDF arrives.
+- **Programme structure PDFs.** After approval, extract and hand-check each intake's BAC
+  curriculum in the authorised workspace outside the checkout. Repeat for each revision.
 - **APA cadence:** ideally one file per academic year covering T1–T3, but APA may also issue a file
   per trimester. The importer accepts either: a yearly file is split by trimester into three term
   datasets; a trimester file updates just that term. Re-issued files for an already published term
   become a new version (see "Versions" below).
-- **Versions:** sections can change after release, so every import is a new, unpublished version.
+- **Missing venues.** Keep the session and display “Venue TBA” until a later import supplies a room.
+- **Versions.** A replacement upload creates a complete unpublished version for each affected
+  term. Validate it and review the differences before publication. A failed import leaves
+  the last published version available.
   Publishing a new version replaces the old one for that term. The app shows the dataset version and
   date. If a selected section changes time or venue, keep it selected and flag the change.
   If it disappears, retain the original pick, mark it as removed and let the student choose
@@ -57,8 +77,8 @@ Notes and decisions:
 - **Code normalisation:** normalise codes before joining (trim, uppercase, strip spaces). The importer
   must print a **join report**: APA codes with no curriculum entry, and curriculum modules with no
   APA classes this term. Never silently drop rows.
-- **Real APA data stays out of git** (`supabase/seed.sql` is synthetic only). Importer tests
-  generate a small, synthetic APA-shaped workbook in a temporary directory.
+- **Data boundaries.** Follow the [source material rules](AGENT_GUIDE.md#3-hard-rules).
+  Only synthetic fixtures belong in the repo. Importer tests generate a temporary workbook.
 
 ## 3. Tech stack
 
@@ -104,8 +124,8 @@ term updates and are reconciled against the current version.
 
 ## 5. Milestones
 
-Each milestone ends with something that runs. **S1 (frontend shell) runs in parallel with M0–M2**
-on mock data, so the UI isn't waiting on the real APA file.
+The [delivery sequence](#delivery-sequence) sets the order. The demonstration uses S1 and
+the authentication and deployment parts of M2. M2 data serving follows M1.
 
 ### S1 — Frontend shell (start now, mock data)
 - [x] Install Node.js LTS and `npm install`
@@ -135,14 +155,14 @@ on mock data, so the UI isn't waiting on the real APA file.
 - **Done when:** `docker compose up --build` serves a shell that clicks through like the Figma prototype,
   with tokens and states as specified in `design.md`. Staging follows in M2 and SIT launch in M7.
 
-### M0 — Get the real inputs (start now, blocks M1)
-- [ ] One real APA Excel file to study column names, lesson-type values, week formats (kept out of git)
+### M0 — Confirm inputs after professor review
+- [ ] Confirm permission to handle the sources and where to review them outside the checkout.
+  Inspect the approved workbook's columns, lesson types and week formats there.
 - [ ] Check how the APA file marks the trimester (column? sheet per tri? only in the filename?), so a
   yearly file can be split
-- [ ] Confirm T2 registration date → fix the deadline above
+- [ ] Confirm the T2 registration date separately and check the provisional pilot target against it.
 - [ ] Obtain SIT approval for serving real timetable data to verified school accounts
-- [ ] Extract the BAC structure from the AY2025 and AY2026 PDFs into `curriculum/*.json`; hand-check
-- [ ] Write `calendar/2026.json` for all three trimesters
+- [ ] Hand-check the approved curriculum extracts and calendar inputs for all three trimesters
 
 ### M1 — Data pipeline
 - [ ] Types in `src/lib/types.ts`; config/env parsing in `src/lib/config.ts`
@@ -244,9 +264,10 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 [Production boundaries and handover](MIGRATION.md)
 
-- [ ] Confirm SIT ownership, funding, hosting and sender approval. Obtain separate authorisation
+- [ ] Confirm the [ownership arrangement](MIGRATION.md#production-ownership), funding,
+  hosting and sender with SIT. Obtain separate authorisation
   for use and publication of the real timetable.
-- [ ] Provision fresh SIT projects, apply reviewed migrations and reproduce Auth settings.
+- [ ] Provision separate production projects, apply reviewed migrations and configure production Auth.
   Configure production values and a separate GitHub `production` environment with manual approval.
 - [ ] Confirm the production audience with SIT. Test independent registration and verification
   using an eligible tester's inbox without copying any staging membership or accounts.
@@ -302,7 +323,7 @@ Track the following work separately:
 | Registration date is close | Pilot features or acceptance checks may be incomplete | Confirm the date in M0 and track remaining work against it at each milestone |
 | **SIT approval for the real timetable is pending** | The real-data pilot may be delayed | Continue with synthetic data and confirm which timetable data SIT permits for verified school accounts |
 | APA week format unknown (ranges, odd/even, blanks) | Wrong clashes and calendar | Study the real file first; parser tests for every format seen |
-| Module codes don't match between APA and curriculum | Missing titles/credits | Join report; manual alias map in `curriculum/aliases.json` |
+| Module codes don't match between APA and curriculum | Missing titles/credits | Review the join report and keep any real alias map with the private inputs |
 | Programme structure changes mid-year | Stale mandatory list | Curriculum JSON versioned per AY; re-extract on new PDF |
 | APA re-issues the file after release | Students' chosen sections vanish or move | Versioned imports, `diff` before publish, in-app flag on missing sections |
 | Students trust it over the official system | Wrong registrations | Clear disclaimer + dataset version shown |

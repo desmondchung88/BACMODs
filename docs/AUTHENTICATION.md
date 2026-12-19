@@ -31,6 +31,11 @@ different saved plan requires confirmation. [Screen states](../design.md#7-state
 | Staging staff, including professors | `singaporetech.edu.sg` | Active entry for the full address |
 | SIT production | Proposed student domain `sit.singaporetech.edu.sg` | SIT approves the audience before launch. Staff access needs explicit approval. Staging membership has no effect. |
 
+Each Supabase project has its own Auth users, sessions, eligibility policy and hook
+configuration under either [ownership option](MIGRATION.md#production-ownership).
+An eligible tester can use the same inbox in production but must register and verify
+again. Never copy staging users or tester entries into production.
+
 Trim surrounding whitespace and lowercase the address consistently for comparison. Validate
 the address and compare the entire domain. Reject unlisted subdomains, suffix matches and
 lookalikes. Preserve dots and plus tags when matching the full address.
@@ -58,7 +63,7 @@ revoke access for an existing session.
 intended project with signups closed. In staging, insert one policy row with
 `environment = staging` and select **Auth Hooks → Before User Created → Postgres → public →
 before_user_created**. Verify the hook and server checks before opening registration.
-Never switch staging to production to bypass the list. On a fresh SIT project, select
+Never switch staging to production to bypass the list. On the fresh production project, select
 `production` only if SIT approves the student-only policy. Otherwise leave it unconfigured
 until a reviewed migration implements the approved scope.
 
