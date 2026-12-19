@@ -85,9 +85,10 @@ npm run test:e2e
 docker compose down
 ```
 
-The [auth tests](../supabase/tests) require a disposable local Supabase stack with default ports
+The [auth tests](../supabase/tests) require a fresh Next.js build and a disposable local Supabase stack with default ports
 and an empty tester list. The SQL assertions roll back. The direct signup test creates synthetic
-users and Mailpit messages on the disposable runner. Never run it against hosted projects or
+users and Mailpit messages on the disposable runner. It also starts Next.js on loopback port
+3217 and waits through one resend interval to test repeat signup. Never run it against hosted projects or
 an existing development database. See the `auth-db` job for the exact commands.
 If local signup sends a default link, check that Kong serves the confirmation template
 and restart only the local Auth container as in CI. Auth can cache a fallback during

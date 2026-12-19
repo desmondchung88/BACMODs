@@ -15,6 +15,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
@@ -80,7 +81,8 @@ jobs:
       # Only the disposable container admin can SET ROLE to both API callers.
       - name: Test database grants and eligibility
         run: docker exec -i supabase_db_BACMOD psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < supabase/tests/auth_eligibility.sql
-      - name: Test direct signup and email confirmation
+      - run: npm run build
+      - name: Test direct signup and Next.js registration against disposable Auth
         run: npx supabase status -o env | node supabase/tests/signup.mjs
 
   e2e:

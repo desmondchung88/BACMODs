@@ -14,15 +14,24 @@ describe("auth requests", () => {
       expect(authRequest.safeParse({ action: "resend", email: value }).success).toBe(false);
     });
   it("preserves leading zeros and enforces the configured lengths", () => {
-    const verify = { action: "verify-email", email };
+    const verify = { action: "verify-email", email, password: "a".repeat(10) };
     expect(authRequest.safeParse({ ...verify, code: "001234" }).success).toBe(true);
     for (const code of ["12345", "1234567", "12A456"]) {
       expect(authRequest.safeParse({ ...verify, code }).success).toBe(false);
     }
-    for (const action of ["register", "reset-password"]) {
-      expect(authRequest.safeParse({ action, email, password: "a".repeat(9) }).success).toBe(false);
-      expect(authRequest.safeParse({ action, email, password: "a".repeat(10) }).success).toBe(true);
-    }
+    expect(authRequest.safeParse({ action: "verify-email", email, code: "001234" }).success).toBe(false);
+    expect(authRequest.parse({ action: "register", email, password: verify.password }))
+      .toEqual({ action: "register", email });
+  });
+  it.each(["verify-email", "reset-password"])("checks characters and UTF-8 bytes for %s", action => {
+    const valid = (password: string) => authRequest.safeParse({ action, email, code: "123456", password }).success;
+    expect(valid("a".repeat(9))).toBe(false);
+    expect(valid("😀".repeat(9))).toBe(false);
+    expect(valid("a".repeat(10))).toBe(true);
+    expect(valid("a".repeat(72))).toBe(true);
+    expect(valid("a".repeat(73))).toBe(false);
+    expect(valid("😀".repeat(18))).toBe(true);
+    expect(valid("😀".repeat(18) + "x")).toBe(false);
   });
 });
 

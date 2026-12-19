@@ -17,7 +17,13 @@ async function eligible(config: AuthSettings, email: string) {
 
 export async function verifiedAccount(config: AuthSettings, client: SupabaseClient) {
   const { data: { user }, error } = await client.auth.getUser();
-  if (error || !user?.email_confirmed_at || !user.email) return null;
+  // Missing/expired credentials are a denial. Transport errors, server errors
+  // and throttling cannot tell us whether this session is still valid.
+  if (error) {
+    if (error.status && [400, 401, 403, 404, 422].includes(error.status)) return null;
+    throw error;
+  }
+  if (!user?.email_confirmed_at || !user.email) return null;
   return await eligible(config, user.email) ? user.id : null;
 }
 

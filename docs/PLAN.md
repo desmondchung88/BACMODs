@@ -211,8 +211,10 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
   synthetic accounts, confirmation codes and replay rejection. Enable local email confirmation.
 - [x] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
 - [ ] Verify the [staging password and OTP settings](AUTHENTICATION.md#staging-settings), including expiry and recovery.
-- [x] Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
+- [x] Verify the emailed code before setting the BACMODS password and opening Setup.
   Check current eligibility on every protected request, including after suspension or email change.
+- [ ] Apply and verify the [first-confirmation trigger](AUTHENTICATION.md#first-confirmation-and-repeat-registration)
+  through the migration workflow before opening staging registration.
 - [x] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
   and share links. Isolate saved plans and in-memory state for each account.
 

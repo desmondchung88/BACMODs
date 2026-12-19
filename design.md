@@ -151,14 +151,25 @@ The Components page contains **42 named components and component sets**, countin
 ## 7. States
 
 **Planned staging and real-data pilot.** Signed-out users see Sign in or Register before the existing
-**Plan your BAC timetable** Setup page. Registration takes a school email and password, then
-asks for the one-time code sent to the student's school inbox. Returning students sign in with
+**Plan your BAC timetable** Setup page. Registration takes a school email, then asks for
+the one-time code and a new password together. Returning students sign in with
 their verified school email and password. Supabase Auth manages these steps and the session.
 Both hosted environments hide **Open sample planner**. Staging is limited to authorised testers
 using synthetic timetables. The [access model](docs/AUTHENTICATION.md) covers verification
 retries, recovery and sign-out. Use **Resend code** on verification and **Forgot password?**
 on sign-in. Display progress on the submit button and errors in the card's alert banner.
 On Setup, show **Sign out** below the form. In the planner, put it in **Your plan**.
+
+| Connected account state | Copy |
+| --- | --- |
+| Registration | "Use your approved SIT student or staff address." · "Send code" |
+| Verification | "If eligible, enter the six-digit code from your SIT Outlook inbox and choose a BACMODS password." · "New password" · "Verify email" |
+| Resend | "If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests." |
+| Password guidance | "Use at least 10 characters and at most 72 bytes." On error add "Some characters use several bytes." |
+| Password setup failed | "Email verified. Once you have access, request a reset link to set your password." |
+| Password reused | "Choose a different password. Request a new link to try again." |
+| Rate limit | "Too many attempts. Wait a minute and try again." |
+| Service unavailable | "Account access is unavailable. Try again later." After three failed online planner checks show "Account access is unavailable. We’ll retry automatically." |
 
 After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
 to collect programme, intake and trimester. A valid share link can supply those choices after

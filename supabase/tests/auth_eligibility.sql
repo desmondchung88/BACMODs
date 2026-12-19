@@ -20,6 +20,7 @@ begin
     assert not has_function_privilege(caller, 'private.email_is_eligible(text)', 'EXECUTE');
     assert not has_function_privilege(caller, 'public.email_is_eligible(text)', 'EXECUTE');
     assert not has_function_privilege(caller, 'public.before_user_created(jsonb)', 'EXECUTE');
+    assert not has_function_privilege(caller, 'private.clear_unconfirmed_password()', 'EXECUTE');
   end loop;
   assert not has_function_privilege('service_role', 'public.before_user_created(jsonb)', 'EXECUTE');
   assert not has_function_privilege('supabase_auth_admin', 'public.email_is_eligible(text)', 'EXECUTE');

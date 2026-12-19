@@ -5,14 +5,15 @@ const schoolEmail = z.string().trim().toLowerCase().max(254)
   .regex(/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:sit\.)?singaporetech\.edu\.sg$/)
   .refine(email => email.split("@")[0].length <= 64);
 
-const password = z.string().min(10).max(256);
+export const newPassword = z.string().max(72).refine(value =>
+  Array.from(value).length >= 10 && new TextEncoder().encode(value).length <= 72);
 export const authRequest = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("register"), email: schoolEmail, password }),
+  z.object({ action: z.literal("register"), email: schoolEmail }),
   z.object({ action: z.literal("sign-in"), email: schoolEmail, password: z.string().min(1).max(256) }),
-  z.object({ action: z.literal("verify-email"), email: schoolEmail, code: z.string().regex(/^\d{6}$/) }),
+  z.object({ action: z.literal("verify-email"), email: schoolEmail, code: z.string().regex(/^\d{6}$/), password: newPassword }),
   z.object({ action: z.literal("resend"), email: schoolEmail }),
   z.object({ action: z.literal("forgot-password"), email: schoolEmail }),
-  z.object({ action: z.literal("reset-password"), password }),
+  z.object({ action: z.literal("reset-password"), password: newPassword }),
   z.object({ action: z.literal("sign-out") }),
   z.object({ action: z.literal("check") }),
 ]);

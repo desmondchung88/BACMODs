@@ -7,20 +7,20 @@ import Banner from "@/components/ui/Banner";
 import Button from "@/components/ui/Button";
 import TextInput from "@/components/ui/TextInput";
 import { authRequest, returnPath, type AuthAction } from "@/lib/auth/policy";
-import { changeSession, postAuth } from "./session";
+import { AuthFailure, changeSession, postAuth } from "./session";
 
 export type Step = Exclude<AuthAction, "resend" | "sign-out" | "check">;
 
 const copy = {
   "sign-in": ["Sign in", "Use your SIT email and BACMODS password.", "Sign in"],
-  register: ["Register", "Create a BACMODS account with your SIT email.", "Create account"],
-  "verify-email": ["Verify your email", "Enter the six-digit code from your SIT Outlook inbox.", "Verify email"],
+  register: ["Register", "Create a BACMODS account with your SIT email.", "Send code"],
+  "verify-email": ["Verify your email", "If eligible, enter the six-digit code from your SIT Outlook inbox and choose a BACMODS password.", "Verify email"],
   "forgot-password": ["Forgot password?", "We’ll send a reset link to your SIT inbox. Open it in this browser.", "Send reset link"],
   "reset-password": ["Reset password", "Choose a new password for BACMODS.", "Save password"],
 };
 const errors = {
   "sign-in": "Couldn’t sign in. Check your details and tester access, then try again.",
-  register: "Couldn’t register. Check your SIT email, password and tester access.",
+  register: "Couldn’t register. Check your SIT email and try again.",
   "verify-email": "Check the code and your email. If the code expired, request a new one.",
   resend: "Couldn’t send a new code. Wait a minute and try again.",
   "forgot-password": "Couldn’t request a reset link. Try again later.",
@@ -41,6 +41,7 @@ export default function AuthForm({ step }: { step: Step }) {
   const verifying = screen === "verify-email";
   const resetting = screen === "reset-password";
   const forgot = screen === "forgot-password";
+  const choosingPassword = verifying || resetting;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -50,15 +51,22 @@ export default function AuthForm({ step }: { step: Step }) {
     const fields = new FormData(event.currentTarget);
     setError("");
     setNotice("");
-    if (!authRequest.safeParse({ action: request, ...Object.fromEntries(fields) }).success) {
-      setError("Check your SIT email and the required fields.");
+    const parsed = authRequest.safeParse({ action: request, ...Object.fromEntries(fields) });
+    if (!parsed.success) {
+      setError(choosingPassword && parsed.error.issues.some(issue => issue.path[0] === "password")
+        ? "Use at least 10 characters and at most 72 bytes. Some characters use several bytes."
+        : "Check your SIT email and the required fields.");
       return;
+    }
+    if (request === "resend") {
+      fields.delete("code");
+      fields.delete("password");
     }
     setBusy(true);
     try {
       const result = await postAuth(request, fields);
       if (request === "resend") {
-        setNotice("Check your SIT Outlook inbox for a new code.");
+        setNotice("If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests.");
       } else if (forgot) {
         setNotice("If the account is eligible, check your SIT Outlook inbox for a reset link.");
       } else if (registering || result.verify) {
@@ -69,8 +77,19 @@ export default function AuthForm({ step }: { step: Step }) {
       } else {
         changeSession(target);
       }
-    } catch {
-      setError(errors[request]);
+    } catch (failure) {
+      if (failure instanceof AuthFailure && failure.reason === "recover") {
+        setScreen("forgot-password");
+        setError("Email verified. Once you have access, request a reset link to set your password.");
+      } else if (failure instanceof AuthFailure && failure.reason === "reused") {
+        setError("Choose a different password. Request a new link to try again.");
+      } else if (failure instanceof AuthFailure && failure.status === 429) {
+        setError("Too many attempts. Wait a minute and try again.");
+      } else if (!(failure instanceof AuthFailure) || failure.status >= 500) {
+        setError("Account access is unavailable. Try again later.");
+      } else {
+        setError(errors[request]);
+      }
     } finally {
       setBusy(false);
     }
@@ -87,14 +106,15 @@ export default function AuthForm({ step }: { step: Step }) {
       <form method="post" onSubmit={submit} className="flex flex-col gap-4">
         {!resetting && <TextInput label="SIT email" name="email" type="email" autoComplete="email" required
           helper={registering ? "Use your approved SIT student or staff address." : undefined} />}
-        {verifying ? (
+        {verifying && (
           <TextInput label="Verification code" name="code" autoComplete="one-time-code" inputMode="numeric"
             maxLength={6} pattern="[0-9]{6}" required />
-        ) : !forgot && (
-          <TextInput key={screen} name="password" label={resetting ? "New password" : "Password"} type="password"
-            autoComplete={registering || resetting ? "new-password" : "current-password"} required
-            minLength={registering || resetting ? 10 : 1} maxLength={256}
-            helper={registering || resetting ? "Use at least 10 characters." : undefined} />
+        )}
+        {!registering && !forgot && (
+          <TextInput key={screen} name="password" label={choosingPassword ? "New password" : "Password"} type="password"
+            autoComplete={choosingPassword ? "new-password" : "current-password"} required
+            minLength={choosingPassword ? 10 : 1} maxLength={256}
+            helper={choosingPassword ? "Use at least 10 characters and at most 72 bytes." : undefined} />
         )}
         <Button type="submit" size="large" fullWidth disabled={busy}>{busy ? "Please wait…" : action}</Button>
         {verifying && <Button type="submit" id="resend" variant="secondary" disabled={busy} formNoValidate>Resend code</Button>}
