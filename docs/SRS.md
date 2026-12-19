@@ -55,3 +55,14 @@ Keep the ERD deferred while data approval is pending.
   official enrolment guidance. Document what a student sends when sharing a plan in the
   NFR-PRIV-01 update. Acceptance includes the browser, performance and accessibility checks above.
   [Milestones and tests](PLAN.md#5-milestones)
+
+## Proposed admin workflow
+
+The [integrated admin panel](PLAN.md#proposed-admin-panel) is a proposal for professor
+discussion at the planner demonstration. SW-DAT-01–05 describe the import behaviour.
+The panel is outside the current baseline and will not be built for the staging demo.
+
+Professor approval would allow development with synthetic workbooks. Before any real
+workbook reaches the hosted service, obtain separate SIT approval for where files are
+processed, who can access them, temporary storage, retention and deletion. Real sources
+and extracts stay outside the checkout, GitHub, CI and staging.

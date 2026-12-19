@@ -28,13 +28,16 @@ The pilot spans M1–M7, including auto-pick, sharing and calendar export. See t
 1. **Staging demonstration.** Deploy tested `main` builds automatically to Vercel. Use hosted
    Supabase Auth, the private tester list and SMTP for verification and recovery. Keep the
    planner on [bundled synthetic data](../src/lib/mock/dataset.ts). The initial migrations
-   leave `published_datasets` empty. No importer or timetable query is needed for the demo.
-2. **Professor review.** Demonstrate staging and confirm scope, privacy requirements,
-   hosting and the proposed data sources. The team still needs to agree on the production schema.
-3. **Data pipeline.** Finalise the schema and validate imports, revisions and publication
-   using synthetic fixtures. Keep real input handling within the approved process in M0–M1.
-4. **Integration.** Connect protected term reads to the planner and complete M3–M6.
-   Exercise publication on staging with synthetic versions only.
+   leave `published_datasets` empty. The Vercel demo does not depend on an admin page,
+   an importer, a final timetable schema or database reads for the timetable.
+2. **Professor review.** Demonstrate the planner and discuss the [admin panel proposal](#proposed-admin-panel).
+   Confirm scope, privacy requirements, hosting and proposed data sources. Defer the panel
+   until after the demonstration and explicit professor approval.
+3. **Data pipeline.** Agree on the schema as a team before building the timetable backend and importer.
+   Validate imports and revisions with synthetic fixtures. Follow M0 and M7 for real inputs.
+4. **Integration.** Publish a synthetic workbook on staging through the panel if approved,
+   or through the developer CLI otherwise. Switch the planner to protected reads of that
+   term from staging Supabase. Complete M3–M6. Staging stays synthetic throughout.
 5. **Launch.** Verify the approved production projects, data and acceptance criteria in M7
    before opening access to students.
 
@@ -112,7 +115,7 @@ their inferred types. The pilot extends these contracts as follows.
 
 ### Import and publication
 
-The proposed local CLI has three operations. `import <file.xlsx> --ay 2026 [--tri T2]`
+The planned developer CLI has three operations. `import <file.xlsx> --ay 2026 [--tri T2]`
 normalises the inputs from §2 and produces a join report plus an unpublished version
 per term. `diff` compares versions. `publish --ay --tri --version` switches the active
 version and calls `/api/revalidate` with `REVALIDATE_SECRET`.
@@ -122,10 +125,30 @@ enforces at most one published version per academic year and trimester. Intake d
 curriculum eligibility within that dataset. A student's saved choices remain local across
 term updates and are reconciled against the current version.
 
+### Proposed admin panel
+
+**For professor discussion only.** Could designated APA staff and professors update a
+timetable themselves, without a developer or a website deployment? The proposed `/admin`
+area would live inside the existing BACMODS website and use the same sign-in. Only users
+with an [assigned role](AUTHENTICATION.md#proposed-admin-access) would see **Admin**.
+
+| Action | What the operator would see |
+| --- | --- |
+| Upload | The environment, academic year and affected trimester(s). Select a processed workbook for an initial publication or a full replacement. |
+| Validate | A report accounting for each input row. Invalid records block publication. Missing venues show a warning and remain “Venue TBA”. |
+| Preview | An unpublished version for each affected term. For a replacement, compare added, removed and rescheduled classes and venue changes against the live version. |
+| Publish | Confirm the target term and version. Switch the active version and refresh that term's cache. Students keep the last valid publication if validation fails. |
+| History | Review past versions and publication times. With restore permission, preview and confirm a return to a previously validated version and refresh the cache. |
+
+**Decisions for the demonstration.** Which APA staff or professors can upload, review,
+publish and restore? Should a second person approve publication? Who assigns and revokes
+those permissions? Record the decision before adding routes, role tables or upload storage.
+Real workbook processing on the hosted service requires [separate SIT approval](SRS.md#proposed-admin-workflow).
+
 ## 5. Milestones
 
 The [delivery sequence](#delivery-sequence) sets the order. The demonstration uses S1 and
-the authentication and deployment parts of M2. M2 data serving follows M1.
+the authentication and deployment parts of M2. M2 data serving follows the synthetic M1 checks.
 
 ### S1 — Frontend shell (start now, mock data)
 - [x] Install Node.js LTS and `npm install`
@@ -172,9 +195,9 @@ the authentication and deployment parts of M2. M2 data serving follows M1.
 - [ ] Insert unpublished version; `publish` command; seed synthetic dataset into `seed.sql`
 - [ ] `diff` command: what changed between two versions of a term (sections added/removed/moved),
   so whoever publishes can see the effect of a re-issued file
-- **Done when:** synthetic workbooks pass locally and, once authorised, `npm run import` on the
-  approved real file gives a clean report and one row per term in an isolated local Supabase
-  instance for acceptance. Keep this separate from development, CI and hosted staging.
+- **Ready for staging integration** when synthetic workbooks validate against the agreed
+  schema, produce one draft per affected term and leave the last publication intact on
+  failure. Acceptance with an authorised real file is a separate M7 launch check.
 
 ### M2 — Authentication, staging and serving the data
 
@@ -209,7 +232,8 @@ the authentication and deployment parts of M2. M2 data serving follows M1.
 - [ ] Deploy the tested commit after CI passes. Verify that tags, other branches, PRs and
   failed builds cannot deploy.
 
-**Data serving.** This part depends on M1.
+**Data serving.** Use the agreed schema and the synthetic M1 checks. Staging never
+requires the real workbook.
 
 - [ ] Verify that signed-out and unverified users receive no protected timetable payload, including
   by direct request after a verified student has warmed the cache. Keep credentials out of plan
@@ -275,7 +299,11 @@ the authentication and deployment parts of M2. M2 data serving follows M1.
   sender. Verify registration codes arrive in SIT Outlook inboxes and allow for resends during the
   expected burst of 30–40 students. Repeat the M2 access tests before releasing real data.
 - [ ] Update SRS `NFR-PRIV-01` to allow the school email processing needed for authentication
-- [ ] Importer runs locally against the cloud Supabase and calls the Vercel `/api/revalidate` URL
+- [ ] Verify the authorised publication path switches the approved term version and refreshes
+  the Vercel cache. Retain the local CLI path if hosted uploads are deferred.
+- [ ] Once authorised, verify the approved real workbook produces a clean report and one row
+  per term in an isolated local Supabase instance for acceptance. Keep it separate from
+  development, CI and hosted staging.
 - [ ] After SIT approval and sign-in verification, import and publish the real T2 dataset and
   spot-check it against the APA source
 - [ ] Mobile pass (most students will use phones), basic accessibility check

@@ -8,6 +8,7 @@ but the [server client](../src/lib/supabase/server.ts) is empty, the
 **Staging demonstration** · The first hosted release will use Supabase for authentication
 and tester eligibility. Next.js will continue to load the bundled synthetic timetable.
 Leave `published_datasets` empty until the [later integration phase](PLAN.md#delivery-sequence).
+The proposed admin panel adds no dependencies to this deployment.
 The diagram below shows the full pilot, including that later data path.
 
 ## Pilot runtime
@@ -24,7 +25,7 @@ Browser
                            ├─ term cache ───► Postgres / published_datasets
                            └─ share routes ─► Postgres / share_codes
 
-Local importer
+Importer (planned local CLI)
   ├─ validate APA + curriculum + calendar ──► unpublished term version
   └─ publish ──► switch active version ──► POST /api/revalidate
 ```
@@ -37,6 +38,30 @@ Local importer
 - **Publication.** Each import creates a new version. A separate publish operation switches
   the active version and invalidates `dataset:<ay>-<tri>`. Code releases and timetable
   publication are independent. [Data contracts and importer](PLAN.md#4-architecture)
+
+### Proposed admin integration
+
+After professor approval, the [admin panel](PLAN.md#proposed-admin-panel) would use the
+same Next.js application, Vercel deployment and Supabase Auth session as the planner.
+The panel and developer CLI would share one implementation of the import rules.
+
+```text
+Admin panel → Next.js permission checks ─┐
+Authorised developer CLI ────────────────┴─► Shared importer
+                                             ├─ Validate and stage a draft
+                                             ├─ Compare with the published term
+                                             └─ On approval, publish and refresh cache
+```
+
+Each panel would display its environment and use only that deployment's Supabase project.
+There would be no environment selector. Keep privileged credentials on the server or
+with the authorised CLI operator. Routine uploads require no provider dashboard access.
+
+First publish a synthetic term to staging Supabase. Switch the staging planner to
+protected database reads and verify it displays that version. Then publish a revision
+and verify the planner updates without a redeploy. Show an error if a read fails so
+bundled fixtures cannot hide a broken integration. Production would use the same
+agreed schema with independently approved inputs.
 
 ## Environments
 
