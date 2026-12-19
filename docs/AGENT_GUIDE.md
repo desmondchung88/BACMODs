@@ -55,7 +55,10 @@ is for checking merged changes against hosted services with approved testers.
 | `npm run db:start` / `db:stop` | Local Supabase (needs Docker Desktop) |
 | `npm run db:reset` | Recreate local DB from migrations + `supabase/seed.sql` |
 
-The importer CLI will add the `import`, `publish` and `diff` commands.
+**First staging demo.** Deploy the planner with bundled synthetic data and hosted tester
+authentication. Leave `published_datasets` empty. Defer the importer and backend timetable
+reads until the team agrees on the schema. The [admin panel](PLAN.md#proposed-admin-panel)
+is for discussion at the demo. Wait for professor approval before implementing it.
 
 Run the CI checks locally.
 

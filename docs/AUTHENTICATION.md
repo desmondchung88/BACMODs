@@ -67,6 +67,24 @@ Never switch staging to production to bypass the list. On the fresh production p
 `production` only if SIT approves the student-only policy. Otherwise leave it unconfigured
 until a reviewed migration implements the approved scope.
 
+### Proposed admin access
+
+The [admin panel](PLAN.md#proposed-admin-panel) awaits professor approval. Role-based access
+control (RBAC) would give named operators only the actions assigned to them in that
+environment. A staff domain, professor status or staging tester entry alone grants no
+administrative rights. Production staff sign-in still needs SIT approval and a reviewed
+eligibility change before any staff role can be used there.
+
+After sign-in, show **Admin** only to assigned operators. Next.js must check the session,
+current eligibility and the required permission on every admin page and server request,
+including direct uploads, preview, history, publish and restore. Keep role assignments
+server-controlled and separate from tester membership. Deny access if the role is missing,
+revoked or cannot be verified.
+
+If approved, test direct requests from an ordinary student, a staff tester without a role
+and an operator whose role was revoked mid-session. Verify that someone allowed only to
+upload cannot publish or restore.
+
 ### Managing staging testers
 
 Only authorised project operators manage the list. Use lowercase, trimmed school addresses
