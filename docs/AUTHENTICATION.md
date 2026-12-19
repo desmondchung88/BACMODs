@@ -1,27 +1,100 @@
 # Authentication and plan ownership
 
-**Current shell** · [AuthScreen](../src/components/auth/AuthScreen.tsx) has disabled forms.
-[RequireSetup](../src/components/layout/RequireSetup.tsx) checks for a configured plan.
-It provides no authentication. The [database migration](../supabase/migrations/20261219055633_auth_eligibility.sql)
-and [local Auth configuration](../supabase/config.toml) implement signup eligibility and email
-confirmation. Next.js integration and hosted activation are pending.
+**Current implementation** · Local loopback development keeps the disabled preview and
+sample planner. With Auth enabled, [PlannerPage](../src/components/auth/Access.tsx) checks
+the current verified account and database eligibility before [RequireSetup](../src/components/layout/RequireSetup.tsx)
+looks for a saved plan. Staging has the policy and signup hook configured. Keep registration
+closed pending deployment and hosted checks. Only synthetic timetables ship in this build.
 
 ## Pilot access model
 
 Supabase Auth owns credentials, verification and sessions. Next.js owns authorisation.
-SMTP delivers messages. The proposed integration uses `@supabase/supabase-js` and
+SMTP delivers messages. The integration uses `@supabase/supabase-js` and
 [`@supabase/ssr`](https://supabase.com/docs/guides/auth/server-side/creating-a-client) for cookie-based sessions.
 
 | Boundary | Behaviour |
 | --- | --- |
-| Registration | Use a school email and a separate BACMODS password. The [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) enforces [eligibility](#eligibility-by-environment) even for direct Supabase signups. The form can check the domain without seeing the tester list. |
-| Verification | Supabase checks the six-digit code from the [confirmation template](https://supabase.com/docs/guides/auth/auth-email-templates) (`{{ .Token }}`). Resends are rate-limited. Invalid, expired and reused codes grant no access. |
+| Registration | Request a code with a school email. The [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) enforces [eligibility](#eligibility-by-environment) even for direct Supabase signups. The form can check the domain without seeing the tester list. |
+| Verification | Enter the six-digit code from the [confirmation template](https://supabase.com/docs/guides/auth/auth-email-templates) (`{{ .Token }}`) and choose a BACMODS password. Supabase verifies the code before the server saves the password. Invalid, expired and reused codes grant no access. |
 | Returning user | Sign in with the verified email and password. Refresh sessions and recover passwords on the same environment's origin. |
 | Protected request | Next.js checks the session, current verified address and eligibility before Setup, planner pages, shares or cached data. Deny access if configuration or the eligibility check is unavailable. |
 
 **Open sample planner** is local-only. After sign-in the app resumes a saved plan or opens
 Setup. A validated share code and internal destination can survive sign-in. Replacing a
 different saved plan requires confirmation. [Screen states](../design.md#7-states)
+
+### First confirmation and repeat registration
+
+The server supplies a random, disposable password to request the signup email. Supabase
+can retain the original password on [repeat signup](https://github.com/supabase/auth/blob/v2.200.0/internal/api/signup.go#L181-L188).
+The [first-confirmation trigger](../supabase/migrations/20261219181733_clear_unconfirmed_password.sql)
+clears any earlier password when the email first becomes confirmed, including for direct signups.
+This happens in the same database transaction. The handler checks eligibility and sets the
+chosen password before returning session cookies. If setup fails after confirmation, use
+password recovery. Previously confirmed accounts keep their passwords.
+
+**Release prerequisite.** Keep registration closed until the [migration workflow](DATABASE_MIGRATIONS.md)
+is complete for that project and the matching app is deployed. The trigger depends on
+Supabase-managed `auth.users` columns. Retest first confirmation and subsequent password
+sign-in on Auth upgrades. If confirmation breaks, close registration and ship a reviewed
+forward migration. Rolling back the app alone leaves the trigger active.
+
+Registration and resend give the same app response for acceptance, hook rejection and
+address cooldown. Delivery timing and direct Auth responses can still reveal eligibility.
+Keep tester records private and limit requests. Before production, check whether server
+egress shares [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) across users.
+
+### Session and recovery
+
+The browser posts to [the session handler](../src/app/auth/session/route.ts) on the configured
+origin. The server SDK handles session tokens in HTTP-only cookies. The proxy refreshes cookies.
+Protected pages verify the current user with Supabase Auth and query eligibility using a separate
+server client on each request. Deny access if either check fails. Active tabs recheck on
+visibility changes, reconnect and at one-minute intervals. A denial ends planner access
+immediately. Brief outages preserve the loaded plan. After three consecutive failed online
+checks, hide it until a successful retry. New protected requests always require live checks.
+An active view can keep working offline. A newly opened, restored or reactivated planner
+waits for a fresh check of the same account, including on Back, Forward and tab return.
+Discard results from checks started before the view was hidden. The Setup page and
+Your plan sheet retain unsubmitted fields in memory while the view is unavailable.
+Restore them only in the same account and page after a successful check. Closing
+the sheet, applying the plan or signing out discards the draft.
+
+Recovery uses [per-request PKCE verifiers](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+Open the email in the same browser that requested it. Keep the Supabase Site URL equal to
+`APP_URL`. The recovery redirect uses `APP_URL/auth/callback` with the SDK's `sb_flow_id`
+query parameter. Verify that the template and redirect preserve it. The callback replaces
+the single-use code with a separate HTTP-only cookie for that flow. Only the non-secret
+flow identifier reaches the reset form. Require both matching cookies and check the current
+account's eligibility before changing its password. Recovery never issues a planner session.
+
+Apply the [recovery migration](../supabase/migrations/20261219190735_serialize_password_recovery.sql)
+before deploying the app. The server alone can call `claim_password_recovery`. It checks
+eligibility and reserves one request per account across tabs, devices and server instances.
+The private RLS table retains one user ID and timestamp per requesting account until account
+deletion. Keep the 60-second interval aligned with Auth. A failed send also uses the interval.
+If the RPC is unavailable, requests fail closed. Restore it with a reviewed forward migration.
+
+During cooldown the app skips the Auth request so it cannot replace the earlier challenge.
+This safeguard covers requests through BACMODS. Direct Auth requests and subsequent sends
+can still supersede an earlier link. The app stops new requests when the browser sends eight
+pending verifier cookies. Simultaneous starts can exceed that count. Verifiers last 15
+minutes, including those for skipped requests. The code cookie lasts five minutes after
+opening the link. Use the newest email when multiple messages arrive for the
+same account. Request a fresh link for emails issued before per-flow recovery was deployed.
+Sign out to clear pending recovery cookies. Retest the SDK's experimental flow ID option
+and cookie names on dependency upgrades.
+
+Choosing the current password consumes the one-use code. Return to the email form
+and count down the remaining send interval using the verified recovery timestamp.
+If the timestamp is missing or invalid, wait a full minute. The replacement URL
+keeps just a browser deadline so refreshing preserves the countdown. The database
+still enforces the interval even if the browser timer is inaccurate.
+
+Verify the hosted recovery template and Outlook delivery after deployment, including whether
+mail scanners consume the link before the tester opens it.
+Next.js excludes callback requests from its development access log. Check hosted
+logging and redaction separately before testing recovery with a real inbox.
 
 ## Eligibility by environment
 
@@ -53,7 +126,7 @@ The single row in `private.auth_policy` selects the policy. No row means deny al
 | Caller | Entry point | Contract |
 | --- | --- | --- |
 | Supabase Auth | `public.before_user_created(event jsonb)` | Read `user.email` and return an empty object for approval or a generic 403 error. |
-| Trusted Next.js server, pending integration | `public.email_is_eligible(candidate text)` | Pass the current confirmed address from Supabase Auth using the server secret. Require a true result before serving protected data. |
+| Trusted Next.js server | `public.email_is_eligible(candidate text)` | Pass the current confirmed address from Supabase Auth using the server secret. Require a true result before serving protected data. |
 
 Both use the same private predicate. Neither entry point accepts the environment from the
 caller. Browser roles cannot execute these functions or read the tables. A hook alone cannot
@@ -104,8 +177,8 @@ data, keep them out of Git and test evidence, and use synthetic timetables throu
 
 ## Browser state
 
-[use-plan.ts](../src/hooks/use-plan.ts) currently keys plans by programme, intake and term.
-M2 adds the Supabase user ID to that scope and isolates active pointers and pending edits.
+[use-plan.ts](../src/hooks/use-plan.ts) scopes plans by account ID, programme, intake and term.
+Each account has its own active pointer, store and pending edits.
 Mock and legacy plans remain separate. Sign-out clears visible state across tabs. Reopening
 an expired session requires sign-in before restoring picks.
 
@@ -138,7 +211,7 @@ visible even if Outlook displays a saved contact name. Delivery to SIT Outlook i
 
 | Setting | Staging decision |
 | --- | --- |
-| Password | Minimum 10 characters, no required character classes |
+| Password | Minimum 10 characters, maximum 72 UTF-8 bytes, no required character classes |
 | Confirmation | Require email confirmation before first sign-in. Use a six-digit code for signup. |
 | Email OTP expiration | 600 seconds (10 minutes). [Recovery links share this expiry](https://supabase.com/docs/guides/auth/auth-email-passwordless). |
 | Sending limits | 60 emails per hour for the project. Each user has a [60-second wait](https://supabase.com/docs/guides/auth/rate-limits) before repeating a request of the same type. |

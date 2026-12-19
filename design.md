@@ -151,12 +151,28 @@ The Components page contains **42 named components and component sets**, countin
 ## 7. States
 
 **Planned staging and real-data pilot.** Signed-out users see Sign in or Register before the existing
-**Plan your BAC timetable** Setup page. Registration takes a school email and password, then
-asks for the one-time code sent to the student's school inbox. Returning students sign in with
+**Plan your BAC timetable** Setup page. Registration takes a school email, then asks for
+the one-time code and a new password together. Returning students sign in with
 their verified school email and password. Supabase Auth manages these steps and the session.
 Both hosted environments hide **Open sample planner**. Staging is limited to authorised testers
 using synthetic timetables. The [access model](docs/AUTHENTICATION.md) covers verification
-retries, recovery and sign-out. Their UI states and copy are pending.
+retries, recovery and sign-out. Use **Resend code** on verification and **Forgot password?**
+on sign-in. Display progress on the submit button and errors in the card's alert banner.
+On Setup, show **Sign out** below the form. In the planner, put it in **Your plan**.
+
+| Connected account state | Copy |
+| --- | --- |
+| Registration | "Use your approved SIT student or staff address." · "Send code" |
+| Verification | "If eligible, enter the six-digit code from your SIT Outlook inbox and choose a BACMODS password." · "New password" · "Verify email" |
+| Resend | "If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests." |
+| Password guidance | "Use at least 10 characters and at most 72 bytes." On error add "Some characters use several bytes." |
+| Password setup failed | "Email verified. Once you have access, request a reset link to set your password." |
+| Password reused | "That’s your current password. Request a new link and choose a different password." Show the email form with "Send reset link in {seconds}s" disabled until the wait ends. |
+| Rate limit | "Too many attempts. Wait a minute and try again." |
+| Reset requested | "If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests." |
+| Pending reset limit | "Too many pending reset requests. Use an existing link or try again in 15 minutes." |
+| Planner activation | "Checking account access…" until the current account is confirmed. On Back, Forward and tab return, keep the previous planner hidden during this check. |
+| Service unavailable | "Account access is unavailable. Try again later." After three failed online planner checks show "Account access is unavailable. We’ll retry automatically." |
 
 After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
 to collect programme, intake and trimester. A valid share link can supply those choices after
@@ -165,9 +181,8 @@ home page. On browser reopen, a valid session lets the student resume directly. 
 required again, restore the same account's plan after it succeeds.
 
 **Mock-data shell.** The home page opens the Sign in preview. Its Register link opens registration.
-The email verification screen is available at `/verify-email` for review. Supabase will open that
-step after registration is connected. Account inputs and submit buttons are disabled until Supabase
-Auth is available. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
+The email verification screen is available at `/verify-email` for review. The local preview
+keeps account inputs and submit buttons disabled. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
 Setup to load or review the shared plan.
 
 | State | Source treatment and implementation guidance |
@@ -231,6 +246,7 @@ Wording added while building the S1 shell on mock data, where §7 has no string 
 | Account preview | Info Banner "Account access is coming soon." · secondary action "Open sample planner" |
 | Setup heading and intro | "Plan your BAC timetable" · "Choose your intake and trimester, pick a section for each class and spot clashes before you register." |
 | Setup primary action | "Start planning" |
+| Setup draft | Keep unsaved intake, trimester and share code during a tab switch. Restore them only after checking the same account. Closing the sheet discards the draft. |
 | Setup sheet title and action | "Your plan" · "Update plan" |
 | Share code import | Field "Share code", placeholder "BACMODS-XXXXX", action "Load plan", success Toast "Plan loaded from share code" |
 | Disclaimer (Setup, Modules) | "Unofficial planning tool. Check the registration system before you register." The shell adds "Sample data · version mock-1" while only mock data exists |

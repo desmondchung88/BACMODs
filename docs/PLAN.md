@@ -19,7 +19,7 @@ The pilot spans M1–M7, including auto-pick, sharing and calendar export. See t
 | Status | Scope |
 | --- | --- |
 | Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI, dataset migration and [database eligibility checks](AUTHENTICATION.md#project-policy-and-hook) |
-| Next · M2 | Implement [school sign-in](AUTHENTICATION.md) with disposable Supabase tests, then verify it on [shared staging](INFRASTRUCTURE.md#deployment-workflow). Auth can proceed independently of the importer. |
+| Next · M2 | Deploy and verify [school sign-in](AUTHENTICATION.md) on [shared staging](INFRASTRUCTURE.md#deployment-workflow). Auth can proceed independently of the importer. |
 | Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. The [email limits](AUTHENTICATION.md#staging-settings) were saved and the signup and recovery templates configured. Deployment, inbox delivery and recovery remain unverified. |
 | Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). |
 
@@ -209,12 +209,19 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
   Require an active full-address match and an exact student or staff domain on staging.
 - [x] Add disposable [database and direct signup tests](../supabase/tests) for permissions,
   synthetic accounts, confirmation codes and replay rejection. Enable local email confirmation.
-- [ ] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
-  Test the remaining [staging password and OTP settings](AUTHENTICATION.md#staging-settings), including expiry and recovery.
-- [ ] Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
+- [x] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
+- [ ] Verify the [staging password and OTP settings](AUTHENTICATION.md#staging-settings), including expiry and recovery.
+- [x] Verify the emailed code before setting the BACMODS password and opening Setup.
   Check current eligibility on every protected request, including after suspension or email change.
-- [ ] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
+- [ ] Apply and verify the [first-confirmation trigger](AUTHENTICATION.md#first-confirmation-and-repeat-registration)
+  and [recovery cooldown](AUTHENTICATION.md#session-and-recovery) through the migration
+  workflow before deploying staging authentication.
+- [x] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
   and share links. Isolate saved plans and in-memory state for each account.
+- [x] Isolate concurrent password resets, preserve a usable link on cooldown and recheck
+  the account before restoring a planner from browser history.
+- [x] Show a timed retry after password reuse and retain unsaved Setup fields during
+  same-account tab rechecks.
 
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 

@@ -3,7 +3,7 @@
 import WeekSwitcher from "@/components/timetable/WeekSwitcher";
 import WeekView from "@/components/timetable/WeekView";
 import ClashStatus from "@/components/timetable/ClashStatus";
-import { planActions } from "@/hooks/use-plan";
+import { usePlanActions } from "@/hooks/use-plan";
 import { hasSaturday, type PlannedSession } from "@/lib/plan";
 import type { TermCalendar } from "@/lib/schemas/dataset";
 
@@ -14,6 +14,7 @@ export default function WeekPreview({ items, count, selectedWeek, calendar }: {
   selectedWeek: number;
   calendar: TermCalendar;
 }) {
+  const planActions = usePlanActions();
   const week = Math.min(selectedWeek, calendar.teachingWeeks);
   const inWeek = items.filter((i) => i.session.weeks.includes(week));
   return (

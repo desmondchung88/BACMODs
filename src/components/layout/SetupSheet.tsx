@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { SignOut } from "@/components/auth/PlannerSession";
+import { useSetupDraft } from "@/components/layout/SetupDraft";
 import ReplacePlanConfirm from "@/components/layout/ReplacePlanConfirm";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
@@ -8,7 +10,7 @@ import SelectField from "@/components/ui/SelectField";
 import TextInput from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/Toast";
 import { OFFLINE_MESSAGE, useIsOnline } from "@/hooks/use-online";
-import { planActions, savedPlanFor, usePlanState } from "@/hooks/use-plan";
+import { usePlanActions, usePlanState } from "@/hooks/use-plan";
 import { MOCK_TERM } from "@/lib/mock/dataset";
 import { lookupMockShare } from "@/lib/mock/shares";
 import type { Plan, SharePayload } from "@/lib/schemas/plan";
@@ -30,11 +32,6 @@ type SetupFormProps = {
   onDone: (fromLink?: boolean) => void;
 };
 
-function wouldReplaceSavedPlan(payload: SharePayload): boolean {
-  const saved = savedPlanFor(payload);
-  return saved !== undefined && shareChangesPlan(saved, payload);
-}
-
 export function SetupPlaceholder() {
   return (
     <div aria-busy="true" className="flex flex-col gap-4">
@@ -53,16 +50,25 @@ export function SetupForm(props: SetupFormProps) {
   const { plan, loaded } = usePlanState();
   if (!loaded) return <SetupPlaceholder />;
   const key = props.shareInput == null ? JSON.stringify([plan.programme, plan.intake, plan.term]) : `share:${props.shareInput}`;
-  return <SetupFields key={key} plan={plan} {...props} />;
+  return <SetupFields key={key} draftKey={key} plan={plan} {...props} />;
 }
 
-function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupFormProps & { plan: Plan }) {
+function SetupFields({ plan, draftKey, submitLabel, large, shareInput, onDone }: SetupFormProps & { plan: Plan; draftKey: string }) {
+  const planActions = usePlanActions();
+  function wouldReplaceSavedPlan(payload: SharePayload) {
+    const saved = planActions.savedPlanFor(payload);
+    return saved !== undefined && shareChangesPlan(saved, payload);
+  }
+
   const toast = useToast();
   const online = useIsOnline();
   const codeId = useId();
-  const [intake, setIntake] = useState(plan.intake);
-  const [term, setTerm] = useState<string>(TERMS.find(({ value }) => value === plan.term)?.value ?? TERMS[0].value);
-  const [code, setCode] = useState(shareInput ?? "");
+  const { draft, setDraft } = useSetupDraft();
+  const fields = draft?.key === draftKey ? draft : {
+    key: draftKey, intake: plan.intake, code: shareInput ?? "",
+    term: TERMS.find(({ value }) => value === plan.term)?.value ?? TERMS[0].value,
+  };
+  const { intake, term, code } = fields;
   const [linkedPlan] = useState(() => shareInput == null ? null : lookupMockShare(shareInput));
   const [codeError, setCodeError] = useState(shareInput != null && !linkedPlan ? INVALID_CODE : undefined);
   /** A share waiting for the student to agree to replace their saved plan. */
@@ -76,9 +82,10 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
 
   const loadShared = useCallback(async (payload: SharePayload, fromLink: boolean) => {
     await planActions.loadShared(payload);
+    setDraft(null);
     toast("Plan loaded from share code");
     onDone(fromLink);
-  }, [onDone, toast]);
+  }, [onDone, planActions, setDraft, toast]);
 
   useEffect(() => {
     if (!online || !autoImport || !linkedPlan || importedLink.current) return;
@@ -95,6 +102,7 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     await planActions.setSetup(intake, term);
+    setDraft(null);
     onDone();
   }
 
@@ -123,8 +131,10 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
     if (!pending) return;
     setPending(null);
     // A link's next stop is the planner; a typed code returns to its field.
-    if (pending.fromLink) onDone(true);
-    else returnToCode.current = true;
+    if (pending.fromLink) {
+      setDraft(null);
+      onDone(true);
+    } else returnToCode.current = true;
   }
 
   if (pending && online) {
@@ -147,8 +157,8 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
           helper="More programmes coming soon"
         />
         <div className="grid grid-cols-2 gap-3">
-          <SelectField label="Intake" options={INTAKES} value={intake} onChange={(e) => setIntake(e.target.value)} />
-          <SelectField label="Trimester" options={TERMS} value={term} onChange={(e) => setTerm(e.target.value)} />
+          <SelectField label="Intake" options={INTAKES} value={intake} onChange={(e) => setDraft({ ...fields, intake: e.target.value })} />
+          <SelectField label="Trimester" options={TERMS} value={term} onChange={(e) => setDraft({ ...fields, term: e.target.value })} />
         </div>
         <p className="text-small text-fg-secondary">Switching keeps your current plan saved on this device.</p>
         <Button type="submit" size={large ? "large" : "default"} fullWidth>
@@ -164,7 +174,7 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
           disabled={!online}
           value={code}
           onChange={(e) => {
-            setCode(e.target.value);
+            setDraft({ ...fields, code: e.target.value });
             setCodeError(undefined);
           }}
           error={online ? codeError : undefined}
@@ -194,6 +204,7 @@ export default function SetupSheet({ open, onClose }: { open: boolean; onClose: 
           onDone={onClose}
         />
       ) : null}
+      <div className="mt-4 empty:hidden"><SignOut /></div>
     </BottomSheet>
   );
 }

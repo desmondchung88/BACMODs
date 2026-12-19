@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: ["127.0.0.1"],
+  // Recovery callbacks carry a single-use code. Never print it in development.
+  logging: { incomingRequests: { ignore: [/\/auth\/callback/] } },
   cacheComponents: true,
   partialPrefetching: true,
   // Self-contained server output; the Dockerfile copies .next/standalone.

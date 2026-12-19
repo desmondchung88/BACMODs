@@ -4,13 +4,14 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/ui/StatusBadge";
 import TextInput from "@/components/ui/TextInput";
-import { planActions } from "@/hooks/use-plan";
+import { usePlanActions } from "@/hooks/use-plan";
 import { curriculumCodes, defaultSectionsClash, normalizeModuleCode } from "@/lib/plan";
 import type { TermDataset } from "@/lib/schemas/dataset";
 import type { Plan } from "@/lib/schemas/plan";
 
 /** Search for modules that are not on the student curriculum list and add them to the plan. */
 export default function AddModuleSearch({ plan, dataset }: { plan: Plan; dataset: TermDataset }) {
+  const planActions = usePlanActions();
   const [query, setQuery] = useState("");
   const onList = new Set(Object.values(curriculumCodes(plan, dataset) ?? {}).flat());
   const added = new Set(plan.added.map(normalizeModuleCode));

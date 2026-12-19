@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { pageAccess } from "@/lib/supabase/server";
+import { Unavailable } from "./Access";
+import AuthForm, { type Step } from "./AuthForm";
 import { SetupFrame } from "@/components/layout/AppFrame";
 import Banner from "@/components/ui/Banner";
 import Button, { buttonClasses } from "@/components/ui/Button";
@@ -31,7 +35,18 @@ const COPY = {
   },
 };
 
-export default function AuthScreen({ step }: { step: keyof typeof COPY }) {
+export default async function AuthScreen({ step, flow }: { step: Step; flow?: string }) {
+  const access = await pageAccess();
+  if (access.mode === "unavailable") return <Unavailable />;
+  if (access.mode === "enabled") {
+    if (access.account && step === "sign-in") redirect("/modules");
+    return <SetupFrame homeHref="/"><AuthForm key={flow} step={step} flow={flow} /></SetupFrame>;
+  }
+  if (step === "forgot-password" || step === "reset-password") redirect("/");
+  return <Preview step={step} />;
+}
+
+function Preview({ step }: { step: keyof typeof COPY }) {
   const { title, intro, action, prompt, link, href } = COPY[step];
   const isRegistering = step === "register";
 

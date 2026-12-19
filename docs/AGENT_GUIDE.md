@@ -9,7 +9,8 @@ ask the owner instead of picking one.
 **Current** · [App Router](../src/app) → [screen components](../src/components) →
 [plan store](../src/hooks/use-plan.ts) → browser storage. The screens and store import
 [mock data](../src/lib/mock) directly. [Setup](../src/components/layout/RequireSetup.tsx)
-checks whether a plan exists. Auth and privileged reads are pending.
+checks whether a plan exists. [PlannerPage](../src/components/auth/Access.tsx) checks
+account access on the server first. Privileged timetable reads are pending.
 
 **Pilot** · [Next.js on Vercel](INFRASTRUCTURE.md#pilot-runtime) verifies the Supabase
 session before serving cached terms. Only the importer publishes datasets. The browser
@@ -49,6 +50,7 @@ is for checking merged changes against hosted services with approved testers.
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run test` | Vitest (pure logic in `src/lib/`) |
+| `npm run test:auth` | After build, run Chromium against a loopback Auth fixture and Next.js on port 3217 |
 | `docker compose up --build -d` | Serve the app on `localhost:3000` from the Docker image (`docker compose down` stops it) |
 | `npx playwright install chromium firefox webkit` | Install Playwright's Chromium, Firefox and WebKit |
 | `npm run test:e2e` | Playwright flows at 390 px; `@layout` tests also at 768, 1024 and 1440 px, `@a11y` scans also at 1440 px. `@browsers` tests also run on Firefox, on Chrome and Edge, which must be installed, and on Android and iPhone profiles (except `@keyboard` tests). Start the container at `localhost:3000` or set `PLAYWRIGHT_BASE_URL`. |
@@ -83,9 +85,10 @@ npm run test:e2e
 docker compose down
 ```
 
-The [auth tests](../supabase/tests) require a disposable local Supabase stack with default ports
+The [auth tests](../supabase/tests) require a fresh Next.js build and a disposable local Supabase stack with default ports
 and an empty tester list. The SQL assertions roll back. The direct signup test creates synthetic
-users and Mailpit messages on the disposable runner. Never run it against hosted projects or
+users and Mailpit messages on the disposable runner. It also starts Next.js on loopback port
+3217 and waits through one resend interval to test repeat signup. Never run it against hosted projects or
 an existing development database. See the `auth-db` job for the exact commands.
 If local signup sends a default link, check that Kong serves the confirmation template
 and restart only the local Auth container as in CI. Auth can cache a fallback during

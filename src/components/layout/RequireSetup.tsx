@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import Header from "@/components/layout/Header";
 import { usePlanState } from "@/hooks/use-plan";
+import { restoreBookmark } from "./bookmark";
 
 /** Gate the contents of a planner page after Next.js has rendered its route segment. */
 export default function RequireSetup({ children }: { children: React.ReactNode }) {
@@ -11,7 +12,11 @@ export default function RequireSetup({ children }: { children: React.ReactNode }
   const { loaded, configured } = usePlanState();
 
   useEffect(() => {
-    if (!loaded || configured) return;
+    if (!loaded) return;
+    if (configured) {
+      restoreBookmark();
+      return;
+    }
     const destination = new URL(window.location.href);
     const query = new URLSearchParams();
     const share = destination.searchParams.get("share");
