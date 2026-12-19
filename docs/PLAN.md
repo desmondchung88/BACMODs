@@ -220,6 +220,8 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
   and share links. Isolate saved plans and in-memory state for each account.
 - [x] Isolate concurrent password resets, preserve a usable link on cooldown and recheck
   the account before restoring a planner from browser history.
+- [x] Show a timed retry after password reuse and retain unsaved Setup fields during
+  same-account tab rechecks.
 
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 

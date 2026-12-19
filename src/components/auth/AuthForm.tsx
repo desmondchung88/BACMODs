@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import Banner from "@/components/ui/Banner";
 import Button from "@/components/ui/Button";
@@ -34,7 +34,23 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
   const query = params.has("returnTo") ? "?returnTo=" + encodeURIComponent(target) : "";
   const [screen, setScreen] = useState(step);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const retry = step === "forgot-password" ? params.get("retryUntil") : null;
+  const retryUntil = retry && /^\d{13}$/.test(retry) ? Number(retry) : 0;
+  const [remaining, setRemaining] = useState<number | null>(retryUntil ? null : 0);
+  useEffect(() => {
+    if (!retryUntil) return;
+    // A URL can only delay this form for one interval. The server owns the limit.
+    const deadline = Math.min(retryUntil, Date.now() + 60_000);
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (!seconds) window.clearInterval(timer);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [retryUntil]);
+  const [error, setError] = useState(retryUntil
+    ? "That’s your current password. Request a new link and choose a different password."
+    : "");
   const [notice, setNotice] = useState(params.has("expired") ? "That link expired. Request another one." : "");
   const [title, intro, action] = copy[screen];
   const registering = screen === "register";
@@ -45,9 +61,10 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || remaining !== 0) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const request = submitter?.id === "resend" ? "resend" : screen;
+    const submittedUrl = window.location.href;
     const fields = new FormData(event.currentTarget);
     setError("");
     setNotice("");
@@ -68,6 +85,9 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
       if (request === "resend") {
         setNotice("If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests.");
       } else if (forgot) {
+        if (retryUntil && window.location.href === submittedUrl) {
+          window.history.replaceState(null, "", "/forgot-password" + query);
+        }
         setNotice("If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests.");
       } else if (registering || result.verify) {
         setScreen("verify-email");
@@ -82,7 +102,10 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
         setScreen("forgot-password");
         setError("Email verified. Once you have access, request a reset link to set your password.");
       } else if (failure instanceof AuthFailure && failure.reason === "reused") {
-        setError("Choose a different password. Request a new link to try again.");
+        // Replace the spent form. Only a browser-local deadline survives reload.
+        if (window.location.href !== submittedUrl) return;
+        const deadline = Date.now() + (failure.retryAfter ?? 60) * 1000;
+        window.location.replace("/forgot-password?retryUntil=" + deadline);
       } else if (failure instanceof AuthFailure && failure.status === 429) {
         setError(forgot
           ? "Too many pending reset requests. Use an existing link or try again in 15 minutes."
@@ -119,7 +142,9 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
             minLength={choosingPassword ? 10 : 1} maxLength={256}
             helper={choosingPassword ? "Use at least 10 characters and at most 72 bytes." : undefined} />
         )}
-        <Button type="submit" size="large" fullWidth disabled={busy}>{busy ? "Please wait…" : action}</Button>
+        <Button type="submit" size="large" fullWidth disabled={busy || remaining !== 0}>
+          {busy || remaining === null ? "Please wait…" : remaining > 0 ? `Send reset link in ${remaining}s` : action}
+        </Button>
         {verifying && <Button type="submit" id="resend" variant="secondary" disabled={busy} formNoValidate>Resend code</Button>}
       </form>
       {screen === "sign-in" ? (

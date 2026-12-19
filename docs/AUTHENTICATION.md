@@ -55,7 +55,10 @@ immediately. Brief outages preserve the loaded plan. After three consecutive fai
 checks, hide it until a successful retry. New protected requests always require live checks.
 An active view can keep working offline. A newly opened, restored or reactivated planner
 waits for a fresh check of the same account, including on Back, Forward and tab return.
-Discard results from checks started before the view was hidden.
+Discard results from checks started before the view was hidden. The Setup page and
+Your plan sheet retain unsubmitted fields in memory while the view is unavailable.
+Restore them only in the same account and page after a successful check. Closing
+the sheet, applying the plan or signing out discards the draft.
 
 Recovery uses [per-request PKCE verifiers](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
 Open the email in the same browser that requested it. Keep the Supabase Site URL equal to
@@ -81,6 +84,13 @@ opening the link. Use the newest email when multiple messages arrive for the
 same account. Request a fresh link for emails issued before per-flow recovery was deployed.
 Sign out to clear pending recovery cookies. Retest the SDK's experimental flow ID option
 and cookie names on dependency upgrades.
+
+Choosing the current password consumes the one-use code. Return to the email form
+and count down the remaining send interval using the verified recovery timestamp.
+If the timestamp is missing or invalid, wait a full minute. The replacement URL
+keeps just a browser deadline so refreshing preserves the countdown. The database
+still enforces the interval even if the browser timer is inaccurate.
+
 Verify the hosted recovery template and Outlook delivery after deployment, including whether
 mail scanners consume the link before the tester opens it.
 Next.js excludes callback requests from its development access log. Check hosted

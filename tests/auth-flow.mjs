@@ -97,7 +97,10 @@ const api = createServer(async (req, res) => {
     if (recovery && body.code_verifier &&
         createHash("sha256").update(body.code_verifier).digest("base64url") === recovery.challenge) {
       recoveries.delete(body.auth_code);
-      return send(session(recovery.email));
+      const result = session(recovery.email);
+      // The link spent 20 seconds in transit before the user redeemed it.
+      result.user.recovery_sent_at = new Date(Date.now() - 20_000).toISOString();
+      return send(result);
     }
   }
   if (endpoint === "/auth/v1/user" && address) {
@@ -213,6 +216,22 @@ try {
   page.setDefaultTimeout(6000);
   const press = name => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
   const heading = name => expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
+  async function switchTabs() {
+    // Headless Chromium keeps background pages visible. Drive both events and
+    // require the protected controls to unmount while the tab is hidden.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.getByText("Checking account access…").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Intake" })).toHaveCount(0);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  const intake = page.getByRole("combobox", { name: "Intake" });
+  const shareCode = page.getByRole("textbox", { name: "Share code" });
   async function credentials(email, value = password) {
     await page.getByRole("textbox", { name: "SIT email" }).fill(email);
     await page.getByLabel("Password", { exact: true }).filter({ visible: true }).fill(value);
@@ -262,6 +281,17 @@ try {
   await peer.goto("/modules");
   await expect(peer.getByRole("heading", { name: "Modules", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: /^Plan:/ }).click();
+  await intake.selectOption("AY25");
+  await shareCode.fill("draft-sheet");
+  await switchTabs();
+  await expect(intake).toHaveValue("AY25");
+  await expect(shareCode).toHaveValue("draft-sheet");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Plan:/ }).click();
+  await expect(intake).toHaveValue("AY26");
+  await expect(shareCode).toHaveValue("");
+  await shareCode.fill("discard-on-logout");
   await press("Sign out");
   await heading("Sign in");
   await expect(peer.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -278,6 +308,21 @@ try {
   await press("Sign in");
   await heading("Plan your BAC timetable");
   assert.ok(refreshed);
+  await expect(shareCode).toHaveValue("");
+  await intake.selectOption("AY25");
+  await shareCode.fill("draft-setup");
+  authStatus = 503;
+  await switchTabs();
+  await expect(page.getByText(/retry automatically/).filter({ visible: true })).toBeVisible();
+  await expect(intake).toHaveCount(0);
+  authStatus = 200;
+  await checkSession(200);
+  await expect(intake).toHaveValue("AY25");
+  await expect(shareCode).toHaveValue("draft-setup");
+  await switchTabs();
+  await expect(intake).toHaveValue("AY25");
+  await expect(shareCode).toHaveValue("draft-setup");
+  await intake.selectOption("AY26");
   await press("Start planning");
   await heading("Modules");
   await expect(page.getByRole("button", { name: "Remove INF2006" })).toHaveCount(0);
@@ -365,6 +410,7 @@ try {
   assert.equal(retry.status(), 200);
   assert.equal(recoveryCalls, callsBeforeRetry);
   throttleRecovery = false;
+  await page.clock.install();
   await page.goto(original.href);
   await heading("Reset password");
   assert.ok(!new URL(page.url()).searchParams.has("code"));
@@ -375,12 +421,33 @@ try {
   await page.getByLabel("New password").fill(password);
   await press("Save password");
   await expect(page.getByRole("alert").filter({ hasText: "different password" })).toBeVisible();
-  cooldown.clear(); // Advance past the simulated send interval.
-  await page.getByRole("link", { name: "Request a new link" }).click();
+  await heading("Forgot password?");
+  await expect(page.getByLabel("New password")).toHaveCount(0);
+  assert.ok(!recoveries.has(original.searchParams.get("code")));
+  const countdown = page.getByRole("button", { name: /Send reset link in/ });
+  await expect(countdown).toBeDisabled();
+  await expect(page).toHaveURL(/\/forgot-password\?retryUntil=\d+$/);
+  await page.clock.fastForward(10_000);
+  await page.reload();
+  await expect(countdown).toBeDisabled();
   await page.getByRole("textbox", { name: "SIT email" }).fill(student);
+  await page.locator("form").evaluate(form => form.requestSubmit());
+  await page.clock.fastForward(20_000);
+  await expect(countdown).toBeDisabled();
+  await expect(page.getByText(/If the account is eligible/)).toHaveCount(0);
+  assert.equal(recoveryCalls, callsBeforeRetry);
+  cooldown.delete(student);
+  await page.clock.fastForward(11_000);
+  await expect(page.getByRole("button", { name: "Send reset link", exact: true })).toBeEnabled();
   await press("Send reset link");
   await expect(page.getByText(/If the account is eligible/)).toBeVisible();
+  assert.equal(recoveryCalls, callsBeforeRetry + 1);
+  await expect(page).toHaveURL(origin + "/forgot-password");
+  await page.reload();
+  await heading("Forgot password?");
+  await expect(page.getByRole("alert").filter({ hasText: "different password" })).toHaveCount(0);
   const studentLink = latest(student);
+  assert.ok(studentLink.searchParams.get("sb_flow_id") !== flow);
   await page.goto(studentLink.href);
   await heading("Reset password");
   // Start a second account's recovery in the same browser while the first

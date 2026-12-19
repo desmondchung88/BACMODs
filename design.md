@@ -167,7 +167,7 @@ On Setup, show **Sign out** below the form. In the planner, put it in **Your pla
 | Resend | "If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests." |
 | Password guidance | "Use at least 10 characters and at most 72 bytes." On error add "Some characters use several bytes." |
 | Password setup failed | "Email verified. Once you have access, request a reset link to set your password." |
-| Password reused | "Choose a different password. Request a new link to try again." |
+| Password reused | "That’s your current password. Request a new link and choose a different password." Show the email form with "Send reset link in {seconds}s" disabled until the wait ends. |
 | Rate limit | "Too many attempts. Wait a minute and try again." |
 | Reset requested | "If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests." |
 | Pending reset limit | "Too many pending reset requests. Use an existing link or try again in 15 minutes." |
@@ -246,6 +246,7 @@ Wording added while building the S1 shell on mock data, where §7 has no string 
 | Account preview | Info Banner "Account access is coming soon." · secondary action "Open sample planner" |
 | Setup heading and intro | "Plan your BAC timetable" · "Choose your intake and trimester, pick a section for each class and spot clashes before you register." |
 | Setup primary action | "Start planning" |
+| Setup draft | Keep unsaved intake, trimester and share code during a tab switch. Restore them only after checking the same account. Closing the sheet discards the draft. |
 | Setup sheet title and action | "Your plan" · "Update plan" |
 | Share code import | Field "Share code", placeholder "BACMODS-XXXXX", action "Load plan", success Toast "Plan loaded from share code" |
 | Disclaimer (Setup, Modules) | "Unofficial planning tool. Check the registration system before you register." The shell adds "Sample data · version mock-1" while only mock data exists |

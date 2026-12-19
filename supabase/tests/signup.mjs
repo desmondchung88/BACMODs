@@ -112,7 +112,7 @@ async function recoveryLink(email) {
   assert.fail("Local recovery email did not arrive");
 }
 
-async function checkRecovery() {
+async function checkRecovery(retryPassword) {
   // Race separate server requests against the real database, without sending mail.
   const claims = await Promise.all([staff, staff.toUpperCase()].map(async candidate => {
     const response = await fetch("http://127.0.0.1:54321/rest/v1/rpc/claim_password_recovery", {
@@ -123,13 +123,13 @@ async function checkRecovery() {
     return response.json();
   }));
   assert.deepEqual(claims.sort(), [false, true], "Expected one successful concurrent claim");
-  // Use one browser cookie jar for both accounts. Follow each redirect manually
+  // Use one browser cookie jar for all accounts. Follow each redirect manually
   // so only the local Auth server and Next app ever receive a request.
   const jar = await request.newContext({ baseURL: origin, timeout: 15_000 });
   const submit = data => jar.post("/auth/session", { headers: { Origin: origin }, data, maxRedirects: 0 });
   try {
     const resets = [];
-    for (const email of [student, fresh]) {
+    for (const email of [student, fresh, retry]) {
       const begin = { action: "forgot-password", email };
       assert.equal((await submit(begin)).status(), 200);
       const link = await recoveryLink(email);
@@ -143,6 +143,17 @@ async function checkRecovery() {
       const form = await jar.get(callback.href, { maxRedirects: 0 });
       const flow = callback.searchParams.get("sb_flow_id");
       assert.ok(form.headers().location === origin + "/reset-password?flow=" + flow, "Missing reset form");
+      if (email === retry) {
+        const rejected = await submit({ action: "reset-password", flow, password: retryPassword });
+        assert.equal(rejected.status(), 400, "Expected password reuse rejection");
+        const { reason, retryAfter } = await rejected.json();
+        assert.ok(reason === "reused" && Number.isInteger(retryAfter) && retryAfter > 0 && retryAfter <= 60,
+          "Missing password reuse cooldown");
+        const replay = await submit({ action: "reset-password", flow, password: randomBytes(16).toString("hex") });
+        assert.equal(replay.status(), 400, "Consumed recovery code must stay invalid");
+        assert.equal((await submit({ action: "check" })).status(), 401, "Rejected reset leaked a session");
+        continue;
+      }
       resets.push({ email, flow, password: randomBytes(16).toString("hex") });
     }
     for (const { email, flow, password } of resets) {
@@ -163,13 +174,14 @@ const first = await verificationCode(retry);
 const afterCooldown = Date.now() + 61_000;
 const app = await startAuthServer("http://127.0.0.1:54321", publishable, secret);
 try {
+  const retryPassword = randomBytes(16).toString("hex");
   for (const email of [fresh, retry]) {
     if (email === retry) await wait(Math.max(0, afterCooldown - Date.now()));
     const registration = await appRequest("register", { email });
     assert.equal(registration.status, 200);
     assert.ok(!registration.headers.has("set-cookie"));
     const { code } = await verificationCode(email, first.id);
-    const chosen = randomBytes(16).toString("hex");
+    const chosen = email === retry ? retryPassword : randomBytes(16).toString("hex");
     const verified = await appRequest("verify-email", { email, code, password: chosen });
     assert.equal(verified.status, 200, "Next.js verification and password setup");
     assert.ok(verified.headers.getSetCookie().some(value => value.startsWith("bacmods-session")));
@@ -179,7 +191,7 @@ try {
     assert.ok(login.headers.getSetCookie().some(value => value.startsWith("bacmods-session")));
   }
   console.log("Fresh and repeated Next.js registration passed with disposable Supabase.");
-  await checkRecovery().catch(error => {
+  await checkRecovery(retryPassword).catch(error => {
     // A transport error may include the single-use URL. Only print assertion messages.
     if (error instanceof assert.AssertionError) throw error;
     assert.fail("Local recovery transport failed");

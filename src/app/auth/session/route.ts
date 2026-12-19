@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthError, type AuthError } from "@supabase/supabase-js";
-import { authRequest } from "@/lib/auth/policy";
+import { authRequest, recoveryWaitSeconds } from "@/lib/auth/policy";
 import { settings } from "@/lib/auth/settings";
 import { claimRecovery, verifiedAccount } from "@/lib/supabase/server";
 import { noStore, sessionClient } from "@/lib/supabase/session";
 
-function reject(status = 400, reason?: "reused" | "recover") {
+function reject(status = 400, reason?: "reused" | "recover", retryAfter?: number) {
   // Never forward provider errors (including whether a mailbox is listed).
-  return NextResponse.json({ ok: false, reason }, { status, headers: noStore });
+  return NextResponse.json({ ok: false, reason, retryAfter }, { status, headers: noStore });
 }
 
 function providerStatus(error: AuthError) {
@@ -108,7 +108,9 @@ export async function POST(request: NextRequest) {
             done = reject();
           } else {
             const { error } = await auth.updateUser({ password: input.password });
-            if (error) done = reject(providerStatus(error), error.code === "same_password" ? "reused" : undefined);
+            if (error) done = error.code === "same_password"
+              ? reject(providerStatus(error), "reused", recoveryWaitSeconds(exchange.data.user.recovery_sent_at))
+              : reject(providerStatus(error));
           }
         } catch {
           done = reject(503);

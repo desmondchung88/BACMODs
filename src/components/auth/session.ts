@@ -1,7 +1,7 @@
 import type { AuthAction } from "@/lib/auth/policy";
 
 export class AuthFailure extends Error {
-  constructor(readonly status: number, readonly reason?: string) {
+  constructor(readonly status: number, readonly reason?: string, readonly retryAfter?: number) {
     super("Authentication failed");
   }
 }
@@ -17,7 +17,7 @@ export async function postAuth(action: AuthAction, fields?: FormData, signal?: A
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => null);
-    throw new AuthFailure(response.status, detail?.reason);
+    throw new AuthFailure(response.status, detail?.reason, detail?.retryAfter);
   }
   return await response.json() as { ok?: boolean; verify?: boolean; account?: string };
 }

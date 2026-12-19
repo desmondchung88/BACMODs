@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authRequest, destination, plannerPath, returnPath } from "./policy";
+import { authRequest, destination, plannerPath, recoveryWaitSeconds, returnPath } from "./policy";
 import { settings } from "./settings";
 
 const email = "sample.user@sit.singaporetech.edu.sg";
@@ -36,6 +36,18 @@ describe("auth requests", () => {
   it.each([undefined, "", "short", "bad;flow", "a".repeat(65), ["test-flow", "other-flow"]])
     ("requires one valid recovery identifier (%s)", flow => {
       expect(authRequest.safeParse({ action: "reset-password", flow, password: "a".repeat(10) }).success).toBe(false);
+    });
+});
+
+describe("recovery retry after a consumed link", () => {
+  const now = Date.parse("2026-01-01T00:01:00Z");
+  it.each([[0, 60], [25000, 35], [59999, 1], [60000, 0], [90000, 0]])(
+    "rounds up remaining seconds after %i ms", (elapsed, expected) => {
+      expect(recoveryWaitSeconds(new Date(now - elapsed).toISOString(), now)).toBe(expected);
+    });
+  it.each([undefined, "invalid", new Date(now + 1000).toISOString()])(
+    "waits one interval for missing or unreliable timestamps (%s)", sentAt => {
+      expect(recoveryWaitSeconds(sentAt, now)).toBe(60);
     });
 });
 

@@ -22,6 +22,14 @@ export const authRequest = z.discriminatedUnion("action", [
 
 export type AuthAction = z.infer<typeof authRequest>["action"];
 
+// The database enforces the cooldown. This hint is only for an owner who
+// already exchanged a valid recovery code and needs a replacement link.
+export function recoveryWaitSeconds(sentAt?: string, now = Date.now()) {
+  const sent = Date.parse(sentAt ?? "");
+  if (!Number.isFinite(sent) || sent > now) return 60;
+  return Math.max(0, Math.ceil((sent + 60_000 - now) / 1000));
+}
+
 export function plannerPath(value: string | null | undefined) {
   if (!value || value.length > 1024 || !/^\/(modules|timetable|export)(?:[?#]|$)/.test(value)) return null;
   return /[\\\s]/.test(value) ? null : value;

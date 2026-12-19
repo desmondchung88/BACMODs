@@ -3,6 +3,7 @@ import { destination } from "@/lib/auth/policy";
 import { pageAccess } from "@/lib/supabase/server";
 import Banner from "@/components/ui/Banner";
 import PlannerSession from "./PlannerSession";
+import { SetupDraftProvider } from "@/components/layout/SetupDraft";
 
 export function Unavailable() {
   return <main className="mx-auto max-w-120 p-4">
@@ -30,5 +31,9 @@ export async function PlannerPage({ path, searchParams, children }: Props) {
     if (path !== "/setup" && target.startsWith("/setup?")) redirect(target);
   }
   const account = access.mode === "sample" ? null : access.account;
-  return <PlannerSession key={account} account={account} target={target}>{children}</PlannerSession>;
+  return (
+    <SetupDraftProvider key={JSON.stringify([account, target])}>
+      <PlannerSession account={account} target={target}>{children}</PlannerSession>
+    </SetupDraftProvider>
+  );
 }
