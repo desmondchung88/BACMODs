@@ -37,11 +37,15 @@ details kept in a private operator record.
 
 - **GitHub** · The current repository is personally owned. A successor owner or approved
   organization must retain control of branch rules, environments, reviewers and secrets.
+- **Shared Gmail, if approved** · SIT must control the [mailbox and recovery methods](AUTHENTICATION.md#email-delivery)
+  before production depends on them. Record which project uses each App Password. A mailbox
+  suspension interrupts both senders. A Google password change requires new App Passwords
+  and delivery checks for every project still using the mailbox.
 - **Retained staging** · An incoming [Supabase owner](https://supabase.com/docs/guides/platform/access-control)
   accepts ownership before the outgoing owner leaves. The [Vercel project](https://vercel.com/docs/projects/transferring-projects)
   can transfer or be rebuilt. Handover is complete when the successor independently controls
   deployments, mail and recovery, and previous access and tokens are revoked.
 - **Retired staging** · The staging job, secrets, test accounts, redirects and projects can
-  be removed with approval once production independence is verified. If SIT retains the
-  mailbox, only the staging App Password is revoked. Production sign-in and delivery must
-  continue after the old staging URLs stop serving the app.
+  be removed with approval once production independence is verified. If production uses the
+  same mailbox, keep it active and revoke only the staging App Password. Verify production
+  sign-in and recovery email after the old staging URLs stop serving the app.
