@@ -176,6 +176,8 @@ on mock data, so the UI isn't waiting on the real APA file.
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 
 - [x] Document environment boundaries, authentication tests, release responsibilities and handover.
+- [x] Define the [database migration workflow](DATABASE_MIGRATIONS.md) from PR creation
+  through staging validation and separately approved SIT releases.
 - [x] Document the [daily development and CI workflow](AGENT_GUIDE.md#2-environment-and-commands)
   and [sender settings](AUTHENTICATION.md#email-delivery) for each environment.
 - [x] Restrict the GitHub `staging` environment to the `main` branch only.

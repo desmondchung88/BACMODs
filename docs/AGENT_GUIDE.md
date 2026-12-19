@@ -23,7 +23,7 @@ calculates clashes and keeps account-scoped picks. Sharing writes a separate sna
 | School sign-in, email delivery, sessions and acceptance tests | [Authentication](AUTHENTICATION.md) |
 | SIT launch, ownership changes and retirement of staging | [Migration and handover](MIGRATION.md) |
 | Colours, type, spacing, components, states, copy | [`design.md`](../design.md) |
-| Database schema | [SQL migrations](../supabase/migrations) |
+| Database schema and releases | [Migration workflow](DATABASE_MIGRATIONS.md) and [SQL migrations](../supabase/migrations) |
 | Runtime payloads | [Zod schemas](../src/lib/schemas) and [inferred types](../src/lib/types.ts) |
 | Planner logic | [Selections](../src/lib/plan.ts), [edits](../src/lib/plan-edits.ts), [clashes](../src/lib/clash.ts), [calendar](../src/lib/calendar.ts), [timetable](../src/lib/timetable.ts) |
 | Figma (visual reference only; `design.md` wins where they differ) | [Design file](https://www.figma.com/design/9TL0oku3XrjJV9QHju3fzg/BACMODS-%E2%80%93-High-fidelity?node-id=1-5) · [Prototype](https://www.figma.com/proto/9TL0oku3XrjJV9QHju3fzg/BACMODS-%E2%80%93-High-fidelity?node-id=19-984) |
@@ -138,8 +138,11 @@ These are never acceptable, whatever the task says.
   access from staging. Keep privileged dataset access separate from the user session.
 
 **Database**
-- Change the schema only by adding a migration: `npx supabase migration new <name>`. Never edit a
-  migration that has been committed.
+- Follow the [six-step migration workflow](DATABASE_MIGRATIONS.md). Create new files with
+  `npx supabase migration new <name>`. Never edit committed migrations or change hosted schemas
+  manually. Keep routine tester membership changes separate from schema changes.
+- Apply only merged, tested revisions to hosted projects. Verify the target and dry run before
+  each approved push. Validate staging before seeking separate production approval.
 - Every table has RLS enabled. Browser roles (`anon`, `authenticated`) get no grants unless
   `docs/PLAN.md` says so. Reads and writes go through server code with the secret key.
 

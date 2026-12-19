@@ -59,6 +59,11 @@ architecture. [Ownership and migration](MIGRATION.md)
 
 ## Deployment workflow
 
+**Database releases** follow the [six-step migration workflow](DATABASE_MIGRATIONS.md).
+The `auth-db` job builds a disposable database from the migration files. Hosted migrations
+are manual, with separate staging and production approvals. The planned Vercel deployment
+does not run them. Coordinate application changes with the schema available on each target.
+
 CI ends at testing today. Once deployment is enabled, all contributors will share one
 staging URL. Feature branches go through pull requests without individual preview deployments.
 After a merge, the team checks the deployed `main` revision on Vercel with hosted Supabase.

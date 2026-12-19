@@ -32,3 +32,10 @@ on one [shared staging site](docs/INFRASTRUCTURE.md#deployment-workflow).
 
 See the [agent guide](docs/AGENT_GUIDE.md#2-environment-and-commands) for local integration tests and contribution rules.
 This repository is public. Real timetable data, student details and credentials stay out of Git.
+
+## Database changes
+
+Follow the [six-step database migration workflow](docs/DATABASE_MIGRATIONS.md). Each schema
+change gets a new timestamped SQL file and a PR. GitHub Actions tests it on disposable
+Supabase. After merge, authorised operators apply the changes to staging first, then to
+SIT production after validation and separate approval.
