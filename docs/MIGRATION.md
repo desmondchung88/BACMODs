@@ -10,8 +10,16 @@ apply even if both deployments eventually share an email provider.
 | --- | --- | --- |
 | App | Reviewed Git revision and GitHub Actions workflow | Vercel project, deployment token, build configuration, origin and release approvals |
 | Database | [SQL migrations](../supabase/migrations), schemas and importer | Database, grants, keys and published versions. Production starts with approved source files. |
-| Auth | Domain policy, hook implementation and template sources | Users, sessions, enabled hooks, redirects, sender credentials, rate limits and permitted audience |
+| Auth | Eligibility checks, hook implementation and template sources | Approved domains and audience, users, sessions, enabled hooks, redirects, sender credentials and rate limits |
 | Student plans | [Plan schema](../src/lib/schemas/plan.ts) | Browser origin and account ID. Students register afresh. Staging plans and share codes stay in staging. |
+
+An eligible tester can use the same inbox in both projects. They register and verify again
+in production and receive a separate user ID. Never copy tester rows, passwords or sessions.
+Suspending a tester or retiring staging leaves the production account and its plans intact.
+
+Before launch, confirm [production eligibility](AUTHENTICATION.md#eligibility-by-environment)
+with SIT, including whether any staff may register. Test with staging unavailable and check
+that production authorises requests using only its own configuration and data.
 
 ## Release boundaries
 
@@ -44,8 +52,9 @@ details kept in a private operator record.
 - **Retained staging** · An incoming [Supabase owner](https://supabase.com/docs/guides/platform/access-control)
   accepts ownership before the outgoing owner leaves. The [Vercel project](https://vercel.com/docs/projects/transferring-projects)
   can transfer or be rebuilt. Handover is complete when the successor independently controls
-  deployments, mail and recovery, and previous access and tokens are revoked.
-- **Retired staging** · The staging job, secrets, test accounts, redirects and projects can
+  deployments, mail and recovery, and previous access and tokens are revoked. Review the
+  active tester list with the successor and remove obsolete entries.
+- **Retired staging** · The staging job, secrets, tester list, test accounts, redirects and projects can
   be removed with approval once production independence is verified. If production uses the
   same mailbox, keep it active and revoke only the staging App Password. Verify production
   sign-in and recovery email after the old staging URLs stop serving the app.

@@ -10,9 +10,12 @@ but the [server client](../src/lib/supabase/server.ts) is empty, the
 ```text
 Browser
   ├─ plan edits ───────► localStorage
-  ├─ sign-in ──────────► Supabase Auth ── SMTP ──► SIT Outlook
+  ├─ registration ─────► Supabase Auth ── Before User Created ──► eligibility check
+  │                            └─ approved signup ── SMTP ──► SIT Outlook
+  ├─ sign-in ──────────► Supabase Auth
   └─ session cookie ───► Next.js on Vercel
-                           ├─ verify user ──► Supabase Auth
+                           ├─ verify current user ──► Supabase Auth
+                           ├─ check eligibility ──► project policy
                            ├─ term cache ───► Postgres / published_datasets
                            └─ share routes ─► Postgres / share_codes
 
@@ -40,8 +43,14 @@ with no custom domain. SIT ownership, sender approval and real-data release are 
 | Daily development | Next.js via `npm run dev` | Synthetic planner fixtures, no cloud credentials | None |
 | Local integration | Disposable [Supabase in Docker](AGENT_GUIDE.md#2-environment-and-commands) for migration and auth work | Synthetic fixtures and accounts | Local Mailpit |
 | GitHub Actions | Docker-backed Playwright today, disposable Supabase planned for auth tests | Synthetic fixtures and accounts | Mailpit planned, no external delivery |
-| Shared staging | Dedicated BACMODS Vercel and Supabase projects | Approved testers, synthetic timetables only | BACMODS Gmail over SMTP |
-| Production | Separate SIT-owned Vercel and Supabase projects | Verified students, approved publications | SIT-approved sender |
+| Shared staging | Dedicated BACMODS Vercel and Supabase projects | Individually approved students and staff, synthetic timetables only | BACMODS Gmail over SMTP |
+| Production | Separate SIT-owned Vercel and Supabase projects | Verified users within SIT's approved scope, approved publications | SIT-approved sender |
+
+**Eligibility boundary.** Both the signup hook and Next.js use the [policy for their own
+project](AUTHENTICATION.md#eligibility-by-environment). Staging checks the exact student or
+staff domain and the private list on every protected request, before reading cached terms.
+Keep tester addresses out of application configuration, browser bundles and shared caches.
+Production never queries staging. An unavailable policy or failed lookup denies access.
 
 The staging mailbox doubles as the project registration contact. SIT may approve the same
 [sender address](AUTHENTICATION.md#email-delivery) for production. Each project keeps its own
@@ -90,7 +99,8 @@ outside `.env.example`. M2 will add the missing application variables.
 | Next.js runtime | `APP_URL`, `AUTH_ENABLED`. Both hosted targets require auth. |
 | Browser | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Auth |
 | Server and authorised importer | `SUPABASE_URL` for the same project, `SUPABASE_SECRET_KEY` for database access, `REVALIDATE_SECRET` for cache invalidation |
-| Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for the exact domain `sit.singaporetech.edu.sg`, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |
+| Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for project eligibility, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |
+| Staging database | [Private tester allowlist](AUTHENTICATION.md#managing-staging-testers) with RLS. Expose only a single-address eligibility check to the hook and trusted server. |
 
 **Database access.** [Data API](https://supabase.com/docs/guides/api/securing-your-api) on,
 automatic grants off, automatic RLS on. [Migrations](../supabase/migrations) also enable RLS

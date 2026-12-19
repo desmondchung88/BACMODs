@@ -15,6 +15,10 @@ the plan and calculates clashes. The sample planner runs without cloud credentia
 | Student choices | [usePlanState](src/hooks/use-plan.ts) and browser storage | Plans stay local, scoped to the account. Explicit sharing creates a separate server record. |
 | Delivery | [GitHub Actions](.github/workflows) runs checks and browser tests | Passing `main` builds deploy to synthetic staging. SIT production requires a separate approval. |
 
+**Planned staging access** · Approved students and staff, including project professors,
+use their own SIT inboxes with synthetic timetables. The [private tester allowlist](docs/AUTHENTICATION.md#managing-staging-testers)
+applies only to staging. SIT production will have independent accounts and eligibility rules.
+
 [System diagram and environments](docs/INFRASTRUCTURE.md) · [Auth and sessions](docs/AUTHENTICATION.md) ·
 [SIT migration](docs/MIGRATION.md) · [Milestones](docs/PLAN.md#5-milestones) ·
 [Requirements](docs/SRS.md) · [UI](design.md)

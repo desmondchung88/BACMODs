@@ -31,9 +31,11 @@ Keep the ERD deferred while data approval is pending.
 
 ## Pilot scope
 
-- **Access.** The team approved Supabase Auth before Setup. Registration is restricted to the exact
-  domain `sit.singaporetech.edu.sg`. Supabase verifies mailbox access with a one-time code sent to
-  the student's SIT Outlook inbox. Returning students use their verified email and password.
+- **Access.** The team approved Supabase Auth before Setup. The proposed production pilot
+  covers the exact student domain `sit.singaporetech.edu.sg`, subject to SIT approval.
+  [Staging](AUTHENTICATION.md#eligibility-by-environment) also admits individually approved
+  staff testers. Both groups require an active staging entry to test there. Supabase verifies
+  mailbox access with a one-time code. Returning users sign in with their verified email and password.
   The [authentication plan](AUTHENTICATION.md) includes resends, password recovery,
   session expiry and sign-out. Document this change to §2.3 and NFR-PRIV-01 with the
   professor. The original baseline above remains unchanged pending that review.
