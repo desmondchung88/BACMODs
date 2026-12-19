@@ -14,6 +14,7 @@ published terms. Plans stay in the browser. Staging and SIT production use separ
 After the agent guide, read the source-of-truth documents relevant to your task before starting work.
 
 - [Architecture diagram](docs/INFRASTRUCTURE.md#pilot-runtime), environments and deployments
+- [Database migration workflow](docs/DATABASE_MIGRATIONS.md) for every schema change and hosted database release
 - [`docs/PLAN.md`](docs/PLAN.md) for milestones, data contracts and open questions
 - [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) for school sign-in, saved plans and SMTP
 - [`docs/MIGRATION.md`](docs/MIGRATION.md) for SIT launch, handover and staging retirement
@@ -23,7 +24,7 @@ The most important rules, in short:
 
 - Never commit real timetable data or any `.env*` file other than `.env.example`.
 - The Supabase secret key is server-only. Never use `NEXT_PUBLIC_` for it.
-- Change the schema only with a new migration; RLS on every table.
+- Follow the six-step migration workflow. Add a new migration for each schema change and enable RLS on every table.
 - All work happens on a branch and reaches `main` only through a pull request. Never commit to `main`.
 - Every commit has a title plus a 3–5 sentence summary of what was done (see the guide's Git section).
 - Don't deploy to production or touch the cloud database unless the owner asks.

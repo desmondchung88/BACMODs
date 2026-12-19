@@ -23,6 +23,10 @@ that production authorises requests using only its own configuration and data.
 
 ## Release boundaries
 
+For initial provisioning and later schema changes, follow the [database migration workflow](DATABASE_MIGRATIONS.md).
+The incoming SIT operator checks the production project's own history and applies only
+approved migrations validated on staging. Keep the release record with the handover notes.
+
 SIT hosting, email processing, sender choice and timetable publication have separate
 approvals. The [SRS privacy amendment](SRS.md#pilot-scope) remains open. [M7](PLAN.md#5-milestones)
 tracks release readiness, including [auth acceptance](AUTHENTICATION.md#acceptance-criteria),
