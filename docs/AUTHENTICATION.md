@@ -53,11 +53,34 @@ server client on each request. Deny access if either check fails. Active tabs re
 visibility changes, reconnect and at one-minute intervals. A denial ends planner access
 immediately. Brief outages preserve the loaded plan. After three consecutive failed online
 checks, hide it until a successful retry. New protected requests always require live checks.
+An active view can keep working offline. A newly opened, restored or reactivated planner
+waits for a fresh check of the same account, including on Back, Forward and tab return.
+Discard results from checks started before the view was hidden.
 
-Recovery uses PKCE. Open the email in the same browser that requested it. The exact redirect
-is `APP_URL/auth/callback`. The callback moves the single-use code into a short-lived HTTP-only
-cookie. Submitting a new password exchanges it using the browser's verifier and checks current
-eligibility. The recovery session stays separate from the planner. Sign in after the reset.
+Recovery uses [per-request PKCE verifiers](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+Open the email in the same browser that requested it. Keep the Supabase Site URL equal to
+`APP_URL`. The recovery redirect uses `APP_URL/auth/callback` with the SDK's `sb_flow_id`
+query parameter. Verify that the template and redirect preserve it. The callback replaces
+the single-use code with a separate HTTP-only cookie for that flow. Only the non-secret
+flow identifier reaches the reset form. Require both matching cookies and check the current
+account's eligibility before changing its password. Recovery never issues a planner session.
+
+Apply the [recovery migration](../supabase/migrations/20261219190735_serialize_password_recovery.sql)
+before deploying the app. The server alone can call `claim_password_recovery`. It checks
+eligibility and reserves one request per account across tabs, devices and server instances.
+The private RLS table retains one user ID and timestamp per requesting account until account
+deletion. Keep the 60-second interval aligned with Auth. A failed send also uses the interval.
+If the RPC is unavailable, requests fail closed. Restore it with a reviewed forward migration.
+
+During cooldown the app skips the Auth request so it cannot replace the earlier challenge.
+This safeguard covers requests through BACMODS. Direct Auth requests and subsequent sends
+can still supersede an earlier link. The app stops new requests when the browser sends eight
+pending verifier cookies. Simultaneous starts can exceed that count. Verifiers last 15
+minutes, including those for skipped requests. The code cookie lasts five minutes after
+opening the link. Use the newest email when multiple messages arrive for the
+same account. Request a fresh link for emails issued before per-flow recovery was deployed.
+Sign out to clear pending recovery cookies. Retest the SDK's experimental flow ID option
+and cookie names on dependency upgrades.
 Verify the hosted recovery template and Outlook delivery after deployment, including whether
 mail scanners consume the link before the tester opens it.
 Next.js excludes callback requests from its development access log. Check hosted

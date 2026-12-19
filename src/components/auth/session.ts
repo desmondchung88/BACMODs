@@ -6,13 +6,14 @@ export class AuthFailure extends Error {
   }
 }
 
-export async function postAuth(action: AuthAction, fields?: FormData) {
+export async function postAuth(action: AuthAction, fields?: FormData, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(action === "check" ? 10_000 : 30_000);
   const response = await fetch("/auth/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...Object.fromEntries(fields ?? []), action }),
     cache: "no-store",
-    signal: AbortSignal.timeout(action === "check" ? 10_000 : 30_000),
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => null);

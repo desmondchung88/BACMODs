@@ -5,14 +5,18 @@ import { settings, type AuthSettings } from "@/lib/auth/settings";
 import { sessionClient, uncached } from "./session";
 
 // Never attach a user's cookies or Authorization header to the privileged RPC.
-async function eligible(config: AuthSettings, email: string) {
+async function decision(config: AuthSettings, rpc: "email_is_eligible" | "claim_password_recovery", email: string) {
   const server = createClient(config.url, config.secret, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: { fetch: uncached },
   });
-  const { data, error } = await server.rpc("email_is_eligible", { candidate: email });
-  if (error) throw new Error("Eligibility check unavailable");
+  const { data, error } = await server.rpc(rpc, { candidate: email });
+  if (error || typeof data !== "boolean") throw new Error("Auth policy unavailable");
   return data === true;
+}
+
+export function claimRecovery(config: AuthSettings, email: string) {
+  return decision(config, "claim_password_recovery", email);
 }
 
 export async function verifiedAccount(config: AuthSettings, client: SupabaseClient) {
@@ -24,7 +28,7 @@ export async function verifiedAccount(config: AuthSettings, client: SupabaseClie
     throw error;
   }
   if (!user?.email_confirmed_at || !user.email) return null;
-  return await eligible(config, user.email) ? user.id : null;
+  return await decision(config, "email_is_eligible", user.email) ? user.id : null;
 }
 
 export async function pageAccess() {

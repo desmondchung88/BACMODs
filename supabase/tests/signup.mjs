@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as wait } from "node:timers/promises";
+import { request } from "@playwright/test";
 import { origin, startAuthServer } from "../../tests/auth-server.mjs";
 
 const status = readFileSync(0, "utf8");
@@ -92,6 +93,69 @@ async function appRequest(action, fields) {
   });
 }
 
+async function recoveryLink(email) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const { messages } = await (await fetch(mailpit + "/messages")).json();
+    const message = messages.find(m => m.To.some(to => to.Address === email) && !m.Subject.includes("[LOCAL]"));
+    if (message) {
+      const { HTML } = await (await fetch(mailpit + "/message/" + message.ID)).json();
+      const href = HTML.match(/href=["']([^"']+)["']/i)?.[1]?.replaceAll("&amp;", "&");
+      assert.ok(href && URL.canParse(href), "Missing local recovery link");
+      const link = new URL(href);
+      assert.ok(["localhost", "127.0.0.1"].includes(link.hostname) && link.port === "54321" &&
+        link.protocol === "http:" && link.pathname === "/auth/v1/verify", "Expected local Supabase link");
+      link.hostname = "127.0.0.1";
+      return link;
+    }
+    await wait(250);
+  }
+  assert.fail("Local recovery email did not arrive");
+}
+
+async function checkRecovery() {
+  // Race separate server requests against the real database, without sending mail.
+  const claims = await Promise.all([staff, staff.toUpperCase()].map(async candidate => {
+    const response = await fetch("http://127.0.0.1:54321/rest/v1/rpc/claim_password_recovery", {
+      method: "POST", redirect: "error", headers: { apikey: secret, "Content-Type": "application/json" },
+      body: JSON.stringify({ candidate }),
+    });
+    assert.ok(response.ok, "Recovery claim failed");
+    return response.json();
+  }));
+  assert.deepEqual(claims.sort(), [false, true], "Expected one successful concurrent claim");
+  // Use one browser cookie jar for both accounts. Follow each redirect manually
+  // so only the local Auth server and Next app ever receive a request.
+  const jar = await request.newContext({ baseURL: origin, timeout: 15_000 });
+  const submit = data => jar.post("/auth/session", { headers: { Origin: origin }, data, maxRedirects: 0 });
+  try {
+    const resets = [];
+    for (const email of [student, fresh]) {
+      const begin = { action: "forgot-password", email };
+      assert.equal((await submit(begin)).status(), 200);
+      const link = await recoveryLink(email);
+      if (email === student) assert.equal((await submit(begin)).status(), 200);
+      const result = await fetch(link, { redirect: "manual" });
+      const location = result.headers.get("location");
+      assert.ok(location && URL.canParse(location), "Missing Auth redirect");
+      const callback = new URL(location);
+      assert.ok(callback.origin === origin && callback.pathname === "/auth/callback" &&
+        callback.searchParams.has("code") && callback.searchParams.has("sb_flow_id"), "Invalid Auth redirect");
+      const form = await jar.get(callback.href, { maxRedirects: 0 });
+      const flow = callback.searchParams.get("sb_flow_id");
+      assert.ok(form.headers().location === origin + "/reset-password?flow=" + flow, "Missing reset form");
+      resets.push({ email, flow, password: randomBytes(16).toString("hex") });
+    }
+    for (const { email, flow, password } of resets) {
+      const saved = await submit({ action: "reset-password", flow, password });
+      assert.equal(saved.status(), 200, "Recovery failed");
+      assert.equal((await submit({ action: "check" })).status(), 401, "Recovery leaked a planner session");
+      assert.equal((await appRequest("sign-in", { email, password })).status, 200, "Wrong account updated");
+    }
+  } finally {
+    await jar.dispose();
+  }
+}
+
 // An abandoned direct signup must be safe to restart from the app. Wait for
 // the configured resend interval and require a genuinely new Mailpit message.
 assert.ok((await post("/signup", { email: retry, password })).ok);
@@ -115,6 +179,12 @@ try {
     assert.ok(login.headers.getSetCookie().some(value => value.startsWith("bacmods-session")));
   }
   console.log("Fresh and repeated Next.js registration passed with disposable Supabase.");
+  await checkRecovery().catch(error => {
+    // A transport error may include the single-use URL. Only print assertion messages.
+    if (error instanceof assert.AssertionError) throw error;
+    assert.fail("Local recovery transport failed");
+  });
+  console.log("Overlapping Next.js recovery passed with disposable Supabase and Mailpit.");
 } finally {
   app.kill();
 }

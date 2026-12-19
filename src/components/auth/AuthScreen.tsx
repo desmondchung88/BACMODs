@@ -35,12 +35,12 @@ const COPY = {
   },
 };
 
-export default async function AuthScreen({ step }: { step: Step }) {
+export default async function AuthScreen({ step, flow }: { step: Step; flow?: string }) {
   const access = await pageAccess();
   if (access.mode === "unavailable") return <Unavailable />;
   if (access.mode === "enabled") {
     if (access.account && step === "sign-in") redirect("/modules");
-    return <SetupFrame homeHref="/"><AuthForm step={step} /></SetupFrame>;
+    return <SetupFrame homeHref="/"><AuthForm key={flow} step={step} flow={flow} /></SetupFrame>;
   }
   if (step === "forgot-password" || step === "reset-password") redirect("/");
   return <Preview step={step} />;

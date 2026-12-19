@@ -214,9 +214,12 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
 - [x] Verify the emailed code before setting the BACMODS password and opening Setup.
   Check current eligibility on every protected request, including after suspension or email change.
 - [ ] Apply and verify the [first-confirmation trigger](AUTHENTICATION.md#first-confirmation-and-repeat-registration)
-  through the migration workflow before opening staging registration.
+  and [recovery cooldown](AUTHENTICATION.md#session-and-recovery) through the migration
+  workflow before deploying staging authentication.
 - [x] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
   and share links. Isolate saved plans and in-memory state for each account.
+- [x] Isolate concurrent password resets, preserve a usable link on cooldown and recheck
+  the account before restoring a planner from browser history.
 
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 

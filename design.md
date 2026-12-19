@@ -169,6 +169,9 @@ On Setup, show **Sign out** below the form. In the planner, put it in **Your pla
 | Password setup failed | "Email verified. Once you have access, request a reset link to set your password." |
 | Password reused | "Choose a different password. Request a new link to try again." |
 | Rate limit | "Too many attempts. Wait a minute and try again." |
+| Reset requested | "If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests." |
+| Pending reset limit | "Too many pending reset requests. Use an existing link or try again in 15 minutes." |
+| Planner activation | "Checking account access…" until the current account is confirmed. On Back, Forward and tab return, keep the previous planner hidden during this check. |
 | Service unavailable | "Account access is unavailable. Try again later." After three failed online planner checks show "Account access is unavailable. We’ll retry automatically." |
 
 After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup

@@ -24,7 +24,7 @@ describe("auth requests", () => {
       .toEqual({ action: "register", email });
   });
   it.each(["verify-email", "reset-password"])("checks characters and UTF-8 bytes for %s", action => {
-    const valid = (password: string) => authRequest.safeParse({ action, email, code: "123456", password }).success;
+    const valid = (password: string) => authRequest.safeParse({ action, email, code: "123456", flow: "test-flow", password }).success;
     expect(valid("a".repeat(9))).toBe(false);
     expect(valid("😀".repeat(9))).toBe(false);
     expect(valid("a".repeat(10))).toBe(true);
@@ -33,6 +33,10 @@ describe("auth requests", () => {
     expect(valid("😀".repeat(18))).toBe(true);
     expect(valid("😀".repeat(18) + "x")).toBe(false);
   });
+  it.each([undefined, "", "short", "bad;flow", "a".repeat(65), ["test-flow", "other-flow"]])
+    ("requires one valid recovery identifier (%s)", flow => {
+      expect(authRequest.safeParse({ action: "reset-password", flow, password: "a".repeat(10) }).success).toBe(false);
+    });
 });
 
 describe("hosted configuration", () => {

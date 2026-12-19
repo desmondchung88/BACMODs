@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAuthError, type AuthError } from "@supabase/supabase-js";
 import { authRequest } from "@/lib/auth/policy";
 import { settings } from "@/lib/auth/settings";
-import { verifiedAccount } from "@/lib/supabase/server";
+import { claimRecovery, verifiedAccount } from "@/lib/supabase/server";
 import { noStore, sessionClient } from "@/lib/supabase/session";
 
 function reject(status = 400, reason?: "reused" | "recover") {
@@ -25,17 +25,39 @@ export async function POST(request: NextRequest) {
 
   const input = parsed.data;
   const recovery = input.action === "forgot-password" || input.action === "reset-password";
+  const verifier = input.action === "reset-password" ? `bacmods-recovery-flow-${input.flow}-code-verifier` : null;
+  const verifierPattern = /^bacmods-recovery-flow-[a-zA-Z0-9_-]{8,64}-code-verifier$/;
+  // Bound the cookie budget independently of whether any address is registered.
+  if (input.action === "forgot-password" &&
+      request.cookies.getAll().filter(c => verifierPattern.test(c.name)).length >= 8) return reject(429);
+  let mode: "session" | "recovery" | "suppressed-recovery" = recovery ? "recovery" : "session";
+  if (input.action === "forgot-password") {
+    try {
+      if (!await claimRecovery(config, input.email)) mode = "suppressed-recovery";
+    } catch {
+      return reject(503);
+    }
+  }
   // Only commit SDK cookies on success. A failed login or membership check
   // must not replace the current browser session with an ineligible account.
   const response = NextResponse.json({ ok: true }, { headers: noStore });
   const client = sessionClient(config, {
-    getAll: () => request.cookies.getAll(),
+    getAll: () => request.cookies.getAll().filter(c => !recovery || c.name === verifier),
     setAll(updates) {
       for (const { name, value, options } of updates) {
+        if (recovery) {
+          // Only propagate the SDK's unique verifier slot. A shared fallback or
+          // index could overwrite another tab. Never expose a recovery session.
+          // Keep the same headers for throttled, unknown and accepted mailboxes.
+          if (input.action === "forgot-password" && verifierPattern.test(name) && value) {
+            response.cookies.set(name, value, { ...options, path: "/auth", maxAge: 900 });
+          }
+          continue;
+        }
         response.cookies.set(name, value, options);
       }
     },
-  }, recovery);
+  }, mode);
   const auth = client.auth;
   try {
     switch (input.action) {
@@ -43,7 +65,9 @@ export async function POST(request: NextRequest) {
         // Always clear this device even if the remote session already expired.
         await auth.signOut({ scope: "local" }).catch(() => null);
         for (const { name } of request.cookies.getAll()) {
-          if (/^bacmods-(session|recovery)([.-]|$)/.test(name)) response.cookies.delete(name);
+          if (verifierPattern.test(name)) response.cookies.delete({ name, path: "/auth" });
+          else if (name.startsWith("bacmods-reset-")) response.cookies.delete({ name, path: "/auth/session" });
+          else if (/^bacmods-(session|recovery)([.-]|$)/.test(name)) response.cookies.delete(name);
         }
         response.cookies.delete({ name: "bacmods-reset", path: "/auth/session" });
         return response;
@@ -72,20 +96,27 @@ export async function POST(request: NextRequest) {
         return response;
       }
       case "reset-password": {
-        const code = request.cookies.get("bacmods-reset")?.value;
-        if (!code) return reject();
-        const exchange = await auth.exchangeCodeForSession(code);
+        const name = "bacmods-reset-" + input.flow;
+        const code = request.cookies.get(name)?.value;
+        if (!code || !verifier || !request.cookies.has(verifier)) return reject();
+        const exchange = await auth.exchangeCodeForSession(code, { flowId: input.flow });
         if (exchange.error) return reject(providerStatus(exchange.error));
-        if (!exchange.data.session || !await verifiedAccount(config, client)) return reject();
-        const { error } = await auth.updateUser({ password: input.password });
-        await auth.signOut({ scope: "local" }).catch(() => null);
-        if (error) return reject(providerStatus(error), error.code === "same_password" ? "reused" : undefined);
-        // Never send a recovery session to the browser.
-        const done = NextResponse.json({ ok: true }, { headers: noStore });
-        done.cookies.delete({ name: "bacmods-reset", path: "/auth/session" });
-        for (const { name } of request.cookies.getAll()) {
-          if (name.startsWith("bacmods-recovery")) done.cookies.delete(name);
+        let done = response;
+        try {
+          if (!exchange.data.session || !("redirectType" in exchange.data) || exchange.data.redirectType !== "recovery" ||
+              await verifiedAccount(config, client) !== exchange.data.user.id) {
+            done = reject();
+          } else {
+            const { error } = await auth.updateUser({ password: input.password });
+            if (error) done = reject(providerStatus(error), error.code === "same_password" ? "reused" : undefined);
+          }
+        } catch {
+          done = reject(503);
+        } finally {
+          await auth.signOut({ scope: "local" }).catch(() => null);
         }
+        done.cookies.delete({ name, path: "/auth/session" });
+        done.cookies.delete({ name: verifier, path: "/auth" });
         return done;
       }
       case "register":

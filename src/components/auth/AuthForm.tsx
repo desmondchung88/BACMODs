@@ -28,7 +28,7 @@ const errors = {
 };
 const linkClass = "focus-ring rounded-chip font-medium text-primary underline underline-offset-2";
 
-export default function AuthForm({ step }: { step: Step }) {
+export default function AuthForm({ step, flow }: { step: Step; flow?: string }) {
   const params = useSearchParams();
   const target = returnPath(params.get("returnTo"));
   const query = params.has("returnTo") ? "?returnTo=" + encodeURIComponent(target) : "";
@@ -68,7 +68,7 @@ export default function AuthForm({ step }: { step: Step }) {
       if (request === "resend") {
         setNotice("If eligible, check your SIT Outlook inbox for a new code. Allow a minute between requests.");
       } else if (forgot) {
-        setNotice("If the account is eligible, check your SIT Outlook inbox for a reset link.");
+        setNotice("If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests.");
       } else if (registering || result.verify) {
         setScreen("verify-email");
       } else if (resetting) {
@@ -84,7 +84,9 @@ export default function AuthForm({ step }: { step: Step }) {
       } else if (failure instanceof AuthFailure && failure.reason === "reused") {
         setError("Choose a different password. Request a new link to try again.");
       } else if (failure instanceof AuthFailure && failure.status === 429) {
-        setError("Too many attempts. Wait a minute and try again.");
+        setError(forgot
+          ? "Too many pending reset requests. Use an existing link or try again in 15 minutes."
+          : "Too many attempts. Wait a minute and try again.");
       } else if (!(failure instanceof AuthFailure) || failure.status >= 500) {
         setError("Account access is unavailable. Try again later.");
       } else {
@@ -104,6 +106,7 @@ export default function AuthForm({ step }: { step: Step }) {
       {notice && <Banner>{notice}</Banner>}
       {error && <Banner variant="error">{error}</Banner>}
       <form method="post" onSubmit={submit} className="flex flex-col gap-4">
+        {resetting && <input type="hidden" name="flow" value={flow} />}
         {!resetting && <TextInput label="SIT email" name="email" type="email" autoComplete="email" required
           helper={registering ? "Use your approved SIT student or staff address." : undefined} />}
         {verifying && (

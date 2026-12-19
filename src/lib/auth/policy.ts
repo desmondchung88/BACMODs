@@ -7,13 +7,15 @@ const schoolEmail = z.string().trim().toLowerCase().max(254)
 
 export const newPassword = z.string().max(72).refine(value =>
   Array.from(value).length >= 10 && new TextEncoder().encode(value).length <= 72);
+// Matches auth-js's URL-safe PKCE flow identifier, never a verifier or auth code.
+export const recoveryFlow = z.string().regex(/^[a-zA-Z0-9_-]{8,64}$/);
 export const authRequest = z.discriminatedUnion("action", [
   z.object({ action: z.literal("register"), email: schoolEmail }),
   z.object({ action: z.literal("sign-in"), email: schoolEmail, password: z.string().min(1).max(256) }),
   z.object({ action: z.literal("verify-email"), email: schoolEmail, code: z.string().regex(/^\d{6}$/), password: newPassword }),
   z.object({ action: z.literal("resend"), email: schoolEmail }),
   z.object({ action: z.literal("forgot-password"), email: schoolEmail }),
-  z.object({ action: z.literal("reset-password"), password: newPassword }),
+  z.object({ action: z.literal("reset-password"), flow: recoveryFlow, password: newPassword }),
   z.object({ action: z.literal("sign-out") }),
   z.object({ action: z.literal("check") }),
 ]);
