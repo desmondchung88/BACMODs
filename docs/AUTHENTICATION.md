@@ -2,7 +2,9 @@
 
 **Current shell** · [AuthScreen](../src/components/auth/AuthScreen.tsx) has disabled forms.
 [RequireSetup](../src/components/layout/RequireSetup.tsx) checks for a configured plan.
-It provides no authentication. Local email confirmation is off in [Supabase config](../supabase/config.toml).
+It provides no authentication. The [database migration](../supabase/migrations/20261219055633_auth_eligibility.sql)
+and [local Auth configuration](../supabase/config.toml) implement signup eligibility and email
+confirmation. Next.js integration and hosted activation are pending.
 
 ## Pilot access model
 
@@ -37,12 +39,33 @@ The hook checks eligibility at account creation. Next.js must repeat the check o
 protected request** using the current confirmed address from Supabase Auth. A valid session
 alone cannot establish current eligibility after an address change or suspension.
 
+### Project policy and hook
+
+The migration creates two empty tables in the unexposed `private` schema with RLS enabled.
+The single row in `private.auth_policy` selects the policy. No row means deny all. Only the
+[local seed](../supabase/seed.sql) selects `staging` automatically. Never seed a hosted project.
+
+| Caller | Entry point | Contract |
+| --- | --- | --- |
+| Supabase Auth | `public.before_user_created(event jsonb)` | Read `user.email` and return an empty object for approval or a generic 403 error. |
+| Trusted Next.js server, pending integration | `public.email_is_eligible(candidate text)` | Pass the current confirmed address from Supabase Auth using the server secret. Require a true result before serving protected data. |
+
+Both use the same private predicate. Neither entry point accepts the environment from the
+caller. Browser roles cannot execute these functions or read the tables. A hook alone cannot
+revoke access for an existing session.
+
+**Hosted activation is separate.** After approval, apply the reviewed migration to the
+intended project with signups closed. In staging, insert one policy row with
+`environment = staging` and select **Auth Hooks → Before User Created → Postgres → public →
+before_user_created**. Verify the hook and server checks before opening registration.
+Never switch staging to production to bypass the list. On a fresh SIT project, select
+`production` only if SIT approves the student-only policy. Otherwise leave it unconfigured
+until a reviewed migration implements the approved scope.
+
 ### Managing staging testers
 
-**Planned for M2.** A migration creates an empty `private.staging_testers` table with RLS
-outside the Data API's exposed schemas. Browser roles have no access. The hook and server
-need only an eligibility result for one address. Only authorised project operators manage
-the list. Keep staging registration closed until the checks are in place and tested.
+Only authorised project operators manage the list. Use lowercase, trimmed school addresses
+with one entry per mailbox. An empty list blocks all staging signups.
 
 Once deployed, use **bacmods-staging → Table Editor → private → staging_testers**.
 Membership changes require no migration, PR or redeployment.
@@ -97,8 +120,9 @@ visible even if Outlook displays a saved contact name. Delivery to SIT Outlook i
 | Email OTP expiration | 600 seconds (10 minutes). [Recovery links share this expiry](https://supabase.com/docs/guides/auth/auth-email-passwordless). |
 | Sending limits | 60 emails per hour for the project. Each user has a [60-second wait](https://supabase.com/docs/guides/auth/rate-limits) before repeating a request of the same type. |
 
-The signup and recovery templates are configured. Verify delivery, expiry and recovery
-redirects on staging. Review passwordless sign-in separately before opening registration.
+The signup and recovery templates are configured. Local Mailpit tests do not verify the
+hosted SMTP quota. Check the limits, delivery, expiry and recovery redirects on staging.
+Review passwordless sign-in separately before opening registration.
 SIT production needs its own settings review. [Personal Gmail's ceiling](https://support.google.com/mail/answer/22839?hl=en)
 is **500 emails per day per account**, shared across all projects using that mailbox.
 

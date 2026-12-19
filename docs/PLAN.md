@@ -18,7 +18,7 @@ including auto-pick, sharing, calendar export and the acceptance checks in §6. 
 
 | Status | Scope |
 | --- | --- |
-| Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI and the dataset migration |
+| Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI, dataset migration and [database eligibility checks](AUTHENTICATION.md#project-policy-and-hook) |
 | Next · M2 | Implement [school sign-in](AUTHENTICATION.md) with disposable Supabase tests, then verify it on [shared staging](INFRASTRUCTURE.md#deployment-workflow). Auth can proceed independently of the importer. |
 | Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. The [email limits](AUTHENTICATION.md#staging-settings) were saved and the signup and recovery templates configured. Deployment, inbox delivery and recovery remain unverified. |
 | Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). |
@@ -162,11 +162,12 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 - [x] Document [staging eligibility](AUTHENTICATION.md#eligibility-by-environment), tester
   administration and independent production registration.
-- [ ] Add an empty private tester table, RLS and a Before User Created hook in a migration.
+- [x] Add an empty private tester table, RLS and a Before User Created hook in a migration.
   Require an active full-address match and an exact student or staff domain on staging.
-  Test direct signup and denied browser access to the list with synthetic accounts.
+- [x] Add disposable [database and direct signup tests](../supabase/tests) for permissions,
+  synthetic accounts, confirmation codes and replay rejection. Enable local email confirmation.
 - [ ] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
-  Enable email confirmation locally and test the [staging password and OTP settings](AUTHENTICATION.md#staging-settings) with Mailpit.
+  Test the remaining [staging password and OTP settings](AUTHENTICATION.md#staging-settings), including expiry and recovery.
 - [ ] Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
   Check current eligibility on every protected request, including after suspension or email change.
 - [ ] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
@@ -266,7 +267,7 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 ## 6. Testing approach
 
-**CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build,
+**CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build, Supabase Auth tests,
 Docker-backed Playwright tests (Chromium, with key journeys also on Chrome, Edge, Firefox and phone profiles) and PR guards.
 Track the following work separately:
 

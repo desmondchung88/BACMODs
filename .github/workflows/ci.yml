@@ -45,6 +45,30 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  auth-db:
+    needs: checks
+    if: needs.checks.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Disposable runner only. Keep local API keys and mail out of CI output.
+      - name: Start local Supabase Auth, Postgres and Mailpit
+        run: |
+          npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
+      - name: Test grants, eligibility and direct signup
+        run: |
+          docker exec -i supabase_db_BACMOD psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/auth_eligibility.sql
+          npx supabase status -o env | node supabase/tests/signup.mjs
+
   e2e:
     needs: checks
     # Skipped here, not by a workflow path filter, so the required check still reports success.

@@ -80,9 +80,14 @@ npm run test:e2e
 docker compose down
 ```
 
-GitHub Actions runs `checks` on pull requests and pushes to `main`, then runs `e2e` after `checks`
-passes. A pull request that changes only Markdown (`.md`) files skips `e2e`, which still counts as a
-passing check. Both jobs use Node.js 24, cache npm downloads and check out the event SHA. On a pull
+The [auth tests](../supabase/tests) require a disposable local Supabase stack with default ports
+and an empty tester list. The SQL assertions roll back. The direct signup test creates synthetic
+users and Mailpit messages on the disposable runner. Never run it against hosted projects or
+an existing development database. See the `auth-db` job for the exact commands.
+
+GitHub Actions runs `checks` on pull requests and pushes to `main`, then runs `e2e` and `auth-db`.
+Markdown-only pull requests skip both integration jobs. All three jobs use Node.js 24,
+cache npm downloads and check out the event SHA. On a pull
 request, that SHA identifies GitHub's test merge commit, so the Docker image stamp and Playwright's
 expected revision match. The browser job installs Playwright's headless Chromium shell, Firefox and WebKit, waits
 for HTTP readiness and uploads available reports and traces on failure. CI and the Docker image
@@ -216,7 +221,7 @@ Before saying a task is finished:
    relevant. Say what you checked and what you couldn't.
 4. The matching checkbox in `docs/PLAN.md` is ticked.
 5. Report honestly: if something fails or wasn't verified, say so.
-6. `checks`, `e2e` and the pull-request guards must pass before merging.
+6. `checks`, `e2e`, `auth-db` and the pull-request guards must pass when applicable before merging.
 
 ## 9. Git
 

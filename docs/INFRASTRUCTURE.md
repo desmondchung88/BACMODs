@@ -1,7 +1,7 @@
 # BACMODS architecture
 
 **Current runtime** · Next.js imports [synthetic datasets and shares](../src/lib/mock).
-[Planner state](../src/hooks/use-plan.ts) lives in the browser. The database migration exists,
+[Planner state](../src/hooks/use-plan.ts) lives in the browser. Dataset and eligibility migrations exist,
 but the [server client](../src/lib/supabase/server.ts) is empty, the
 [revalidation route](../src/app/api/revalidate/route.ts) returns 501 and `importer/` is a scaffold.
 
@@ -42,7 +42,7 @@ with no custom domain. SIT ownership, sender approval and real-data release are 
 | --- | --- | --- | --- |
 | Daily development | Next.js via `npm run dev` | Synthetic planner fixtures, no cloud credentials | None |
 | Local integration | Disposable [Supabase in Docker](AGENT_GUIDE.md#2-environment-and-commands) for migration and auth work | Synthetic fixtures and accounts | Local Mailpit |
-| GitHub Actions | Docker-backed Playwright today, disposable Supabase planned for auth tests | Synthetic fixtures and accounts | Mailpit planned, no external delivery |
+| GitHub Actions | Docker-backed Playwright and disposable local Supabase | Synthetic fixtures and accounts | Mailpit, no external delivery |
 | Shared staging | Dedicated BACMODS Vercel and Supabase projects | Individually approved students and staff, synthetic timetables only | BACMODS Gmail over SMTP |
 | Production | Separate SIT-owned Vercel and Supabase projects | Verified users within SIT's approved scope, approved publications | SIT-approved sender |
 
@@ -68,8 +68,8 @@ on the deployed origin. The CI container cannot verify these hosted settings.
 
 | Event | Current CI | Planned delivery |
 | --- | --- | --- |
-| Pull request | [CI](../.github/workflows/ci.yml) and [guards](../.github/workflows/guards.yml). Markdown-only PRs skip browser tests. | No deployment or access to deployment credentials. |
-| Push to `main` | `checks` then `e2e` | Both must pass on that SHA before the `staging` job deploys it. |
+| Pull request | [CI](../.github/workflows/ci.yml) and [guards](../.github/workflows/guards.yml). Markdown-only PRs skip browser and Auth integration tests. | No deployment or access to deployment credentials. |
+| Push to `main` | `checks` then `e2e` and `auth-db` | All must pass on that SHA before the `staging` job deploys it. |
 | SIT release | No release job | Manual approval of a tested revision in `production`, rebuilt with SIT configuration. |
 
 GitHub Actions will call the [Vercel CLI](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel)
@@ -100,7 +100,7 @@ outside `.env.example`. M2 will add the missing application variables.
 | Browser | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Auth |
 | Server and authorised importer | `SUPABASE_URL` for the same project, `SUPABASE_SECRET_KEY` for database access, `REVALIDATE_SECRET` for cache invalidation |
 | Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for project eligibility, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |
-| Staging database | [Private tester allowlist](AUTHENTICATION.md#managing-staging-testers) with RLS. Expose only a single-address eligibility check to the hook and trusted server. |
+| Project database | [Private policy and hook](AUTHENTICATION.md#project-policy-and-hook) with an empty [tester allowlist](AUTHENTICATION.md#managing-staging-testers). Only staging checks list membership. The policy is set separately for each project. |
 
 **Database access.** [Data API](https://supabase.com/docs/guides/api/securing-your-api) on,
 automatic grants off, automatic RLS on. [Migrations](../supabase/migrations) also enable RLS
