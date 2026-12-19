@@ -35,11 +35,24 @@ Plan records and [share payloads](../src/lib/schemas/plan.ts) contain no credent
 
 ## Email delivery
 
-| Environment | Sender and limits |
-| --- | --- |
-| Local / CI | Synthetic accounts and [Mailpit](https://supabase.com/docs/guides/local-development/cli/getting-started). No external delivery. |
-| Staging | Dedicated Gmail sender, `smtp.gmail.com:587` with STARTTLS and a [Google App Password](https://support.google.com/accounts/answer/185833?hl=en) held in Supabase. Subject prefix `[STAGING]`. Delivery to an authorised tester's SIT Outlook inbox is unverified. |
-| Production | SIT-approved sender. Reusing Gmail requires separate approval and a separate App Password. Mailbox access, recovery and sending quota would still be shared. |
+Local and CI auth tests use synthetic accounts and [Mailpit](https://supabase.com/docs/guides/local-development/cli/getting-started)
+with no external delivery. For hosted mail, each [Supabase Auth project](https://supabase.com/docs/guides/auth/auth-smtp)
+sets its own sender name and templates. SIT approval is required before production can use
+the staging Gmail address. The proposed settings for that shared address are below.
+
+| Supabase project | Sender name | Example subject | Google App Password label |
+| --- | --- | --- | --- |
+| Staging | BACMODS Staging | `[STAGING] Verify your BACMODS account` | `BACMODS-Supabase-Staging` |
+| SIT production, if approved | BACMODS | `Verify your BACMODS account` | `BACMODS-Supabase-Production` |
+
+Both projects would use `smtp.gmail.com:587` with STARTTLS and the same mailbox address as
+sender and username. Store each [App Password](https://support.google.com/accounts/answer/185833?hl=en)
+only in its project's SMTP settings. The labels above identify independently revocable credentials.
+Mailbox access, recovery and sending limits remain shared. Changing the Google account password
+revokes both App Passwords. See [handover](MIGRATION.md#ownership-after-handover).
+
+Prefix every staging subject, including recovery, with `[STAGING]` so the environment stays
+visible even if Outlook displays a saved contact name. Delivery to SIT Outlook is unverified.
 
 The [built-in Supabase sender](https://supabase.com/docs/guides/auth/auth-smtp) is team-only
 and limited to two messages per hour. The dashboard's custom SMTP default is 30 per hour.
@@ -52,6 +65,9 @@ if Gmail delivery fails. Free addresses may be rewritten.
 
 ## Acceptance criteria
 
+- On staging, an authorised tester checks verification and recovery in their own SIT Outlook
+  inbox, including the sender, subject prefix and destination of any links. Repeat for the
+  approved production sender, with production links and no staging prefix.
 - Direct signup and UI signup enforce the same eligibility rules. Verification, resend and
   recovery work in the intended environment.
 - Signed-out and unverified requests receive no protected data, even via share links or

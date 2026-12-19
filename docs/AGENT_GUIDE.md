@@ -33,7 +33,13 @@ If your change makes one of these wrong, update it in the same change and say so
 
 ## 2. Environment and commands
 
-Windows 10, PowerShell, Node.js LTS, npm. Supabase runs locally in Docker. Vercel hosting is planned.
+Windows 10, PowerShell, Node.js 24, npm. Use `npm run dev` for everyday UI and planner work.
+Lint, type checks, unit tests and the Next.js build also run without Docker.
+
+GitHub Actions runs Docker-backed browser tests. Use Docker locally to reproduce that
+job or to run disposable Supabase for migrations and auth tests with Mailpit. Keep resets
+and experiments local. The planned [shared staging site](INFRASTRUCTURE.md#deployment-workflow)
+is for checking merged changes against hosted services with approved testers.
 
 | Command | Does |
 | --- | --- |
@@ -61,7 +67,7 @@ npm run test
 npm run build
 ```
 
-For S1 acceptance, pass the checked-out commit to the image build and enable the Playwright check
+To reproduce the S1 browser job locally, pass the checked-out commit to the image build and enable the Playwright check
 that compares the page's `bacmods-git-commit` metadata with `git rev-parse HEAD`.
 
 ```powershell

@@ -21,6 +21,10 @@ the plan and calculates clashes. The sample planner runs without cloud credentia
 
 ## Local development
 
-Node.js 24 · `npm ci` · `npm run dev` · [localhost:3000](http://localhost:3000).
-The [agent guide](docs/AGENT_GUIDE.md) covers tests, Docker and contribution rules.
+With Node.js 24, run `npm ci` and `npm run dev`, then open [localhost:3000](http://localhost:3000).
+Everyday UI and planner work needs no Docker or cloud credentials. GitHub Actions runs the
+Docker browser tests. Once deployment is enabled, the team will review passing `main` changes
+on one [shared staging site](docs/INFRASTRUCTURE.md#deployment-workflow).
+
+See the [agent guide](docs/AGENT_GUIDE.md#2-environment-and-commands) for local integration tests and contribution rules.
 This repository is public. Real timetable data, student details and credentials stay out of Git.

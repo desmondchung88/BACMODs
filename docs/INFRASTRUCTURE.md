@@ -37,14 +37,25 @@ with no custom domain. SIT ownership, sender approval and real-data release are 
 
 | Target | Runtime and storage | Audience and data | Mail |
 | --- | --- | --- | --- |
-| Local / CI | Next.js, Docker, disposable Supabase for planned auth tests | Synthetic fixtures and accounts | Local Mailpit |
-| Staging | Dedicated BACMODS Vercel and Supabase projects | Approved testers, synthetic timetables only | Dedicated Gmail over SMTP |
+| Daily development | Next.js via `npm run dev` | Synthetic planner fixtures, no cloud credentials | None |
+| Local integration | Disposable [Supabase in Docker](AGENT_GUIDE.md#2-environment-and-commands) for migration and auth work | Synthetic fixtures and accounts | Local Mailpit |
+| GitHub Actions | Docker-backed Playwright today, disposable Supabase planned for auth tests | Synthetic fixtures and accounts | Mailpit planned, no external delivery |
+| Shared staging | Dedicated BACMODS Vercel and Supabase projects | Approved testers, synthetic timetables only | BACMODS Gmail over SMTP |
 | Production | Separate SIT-owned Vercel and Supabase projects | Verified students, approved publications | SIT-approved sender |
 
-The staging mailbox doubles as the project registration contact. Existing personal projects
-and datasets are outside this architecture. [Ownership and migration](MIGRATION.md)
+The staging mailbox doubles as the project registration contact. SIT may approve the same
+[sender address](AUTHENTICATION.md#email-delivery) for production. Each project keeps its own
+SMTP credentials and display name. Existing personal projects and datasets are outside this
+architecture. [Ownership and migration](MIGRATION.md)
 
 ## Deployment workflow
+
+CI ends at testing today. Once deployment is enabled, all contributors will share one
+staging URL. Feature branches go through pull requests without individual preview deployments.
+After a merge, the team checks the deployed `main` revision on Vercel with hosted Supabase.
+Verify the commit under test before reporting results, since another merge can update the site.
+Check session cookies, redirects and [mail delivery](AUTHENTICATION.md#acceptance-criteria)
+on the deployed origin. The CI container cannot verify these hosted settings.
 
 | Event | Current CI | Planned delivery |
 | --- | --- | --- |

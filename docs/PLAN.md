@@ -19,8 +19,9 @@ including auto-pick, sharing, calendar export and the acceptance checks in §6. 
 | Status | Scope |
 | --- | --- |
 | Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI and the dataset migration |
-| Next · M2 | [School sign-in](AUTHENTICATION.md) against local Supabase, then [isolated staging](INFRASTRUCTURE.md). Auth can proceed independently of the importer. |
-| Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). The Gmail mailbox exists. Hosted services and delivery remain unverified. |
+| Next · M2 | Implement [school sign-in](AUTHENTICATION.md) with disposable Supabase tests, then verify it on [shared staging](INFRASTRUCTURE.md#deployment-workflow). Auth can proceed independently of the importer. |
+| Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. Deployment credentials and email delivery still need end-to-end verification. |
+| Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). |
 
 ## 2. Data sources and how they join
 
@@ -170,10 +171,14 @@ on mock data, so the UI isn't waiting on the real APA file.
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 
 - [x] Document environment boundaries, authentication tests, release responsibilities and handover.
+- [x] Document the [daily development and CI workflow](AGENT_GUIDE.md#2-environment-and-commands)
+  and [sender settings](AUTHENTICATION.md#email-delivery) for each environment.
+- [x] Restrict the GitHub `staging` environment to the `main` branch only.
 - [ ] Confirm the account owners, project targets, tester access and recovery arrangements.
-- [ ] Verify Gmail SMTP delivery and recovery in an authorised SIT Outlook inbox.
-- [ ] Restrict the GitHub `staging` environment to the `main` branch only. Deploy the tested
-  commit after CI passes. Verify that tags, other branches, PRs and failed builds cannot deploy.
+- [ ] Verify Gmail SMTP delivery, the staging sender and subject prefix, and recovery in an
+  authorised SIT Outlook inbox.
+- [ ] Deploy the tested commit after CI passes. Verify that tags, other branches, PRs and
+  failed builds cannot deploy.
 
 **Data serving.** This part depends on M1.
 
