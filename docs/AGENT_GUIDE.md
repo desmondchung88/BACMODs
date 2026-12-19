@@ -102,8 +102,12 @@ These are never acceptable, whatever the task says.
 
 **Data**
 - Use synthetic timetables in development, CI and staging. Leave existing personal Supabase
-  projects and datasets untouched. Use only an authorised tester's own school inbox for a
-  controlled staging delivery check. Keep that address out of fixtures, logs and the repo.
+  projects and datasets untouched. Approved student and staff testers may use their own SIT
+  inboxes for staging authentication and controlled delivery checks.
+- Treat [tester membership](AUTHENTICATION.md#managing-staging-testers) as private operational
+  data. Start the list empty. Operators enter addresses directly in staging. Never request real
+  addresses in chat or put them in migrations, seeds, environment variables, logs, screenshots
+  or PRs. Use synthetic accounts and a local inbox for automated tests.
 - No real timetable or student data in Git: not in seeds, fixtures, snapshots, test names, commit
   messages, issues or logs. The APA file is not public. Fixtures are synthetic and look obviously
   fake. `.gitignore` already blocks `*.xlsx`, `*.csv` and `/data/`; don't add exceptions.
@@ -120,9 +124,10 @@ These are never acceptable, whatever the task says.
 - `src/lib/supabase/server.ts` must `import "server-only"` and must never be imported from a client
   component.
 - Never commit `.env.local` or any `.env*` file except `.env.example`.
-- Use the publishable key for user sign-in. Check the verified account and exact school domain
-  on the server before returning protected data, even on a cache hit. Keep privileged dataset
-  access separate from the user session.
+- Use the publishable key for user sign-in. Enforce [project eligibility](AUTHENTICATION.md#eligibility-by-environment)
+  at signup and recheck the current verified account server-side on every protected request,
+  even on cache hits. Staging requires an active full-address match. Never infer production
+  access from staging. Keep privileged dataset access separate from the user session.
 
 **Database**
 - Change the schema only by adding a migration: `npx supabase migration new <name>`. Never edit a

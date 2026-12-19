@@ -12,15 +12,49 @@ SMTP delivers messages. The proposed integration uses `@supabase/supabase-js` an
 
 | Boundary | Behaviour |
 | --- | --- |
-| Registration | School email and a separate BACMODS password. The form, server and [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) match the exact normalised domain `sit.singaporetech.edu.sg`. Subdomains and lookalikes fail. |
+| Registration | Use a school email and a separate BACMODS password. The [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook) enforces [eligibility](#eligibility-by-environment) even for direct Supabase signups. The form can check the domain without seeing the tester list. |
 | Verification | Supabase checks the six-digit code from the [confirmation template](https://supabase.com/docs/guides/auth/auth-email-templates) (`{{ .Token }}`). Resends are rate-limited. Invalid, expired and reused codes grant no access. |
-| Returning student | Email and password sign-in, session refresh and password recovery on the same environment's origin. |
-| Protected request | Next.js verifies the session, confirmed email, domain and staging eligibility before Setup, planner pages, shares or cached data. Missing hosted configuration denies access. |
-| Staging | A private tester list is proposed for both the signup hook and server checks. The school domain alone admits too broad an audience. |
+| Returning user | Sign in with the verified email and password. Refresh sessions and recover passwords on the same environment's origin. |
+| Protected request | Next.js checks the session, current verified address and eligibility before Setup, planner pages, shares or cached data. Deny access if configuration or the eligibility check is unavailable. |
 
 **Open sample planner** is local-only. After sign-in the app resumes a saved plan or opens
 Setup. A validated share code and internal destination can survive sign-in. Replacing a
 different saved plan requires confirmation. [Screen states](../design.md#7-states)
+
+## Eligibility by environment
+
+| Environment | Exact email domain | Additional requirement |
+| --- | --- | --- |
+| Staging students | `sit.singaporetech.edu.sg` | Active entry for the full address |
+| Staging staff, including professors | `singaporetech.edu.sg` | Active entry for the full address |
+| SIT production | Proposed student domain `sit.singaporetech.edu.sg` | SIT approves the audience before launch. Staff access needs explicit approval. Staging membership has no effect. |
+
+Trim surrounding whitespace and lowercase the address consistently for comparison. Validate
+the address and compare the entire domain. Reject unlisted subdomains, suffix matches and
+lookalikes. Preserve dots and plus tags when matching the full address.
+
+The hook checks eligibility at account creation. Next.js must repeat the check on **each
+protected request** using the current confirmed address from Supabase Auth. A valid session
+alone cannot establish current eligibility after an address change or suspension.
+
+### Managing staging testers
+
+**Planned for M2.** A migration creates an empty `private.staging_testers` table with RLS
+outside the Data API's exposed schemas. Browser roles have no access. The hook and server
+need only an eligibility result for one address. Only authorised project operators manage
+the list. Keep staging registration closed until the checks are in place and tested.
+
+Once deployed, use **bacmods-staging → Table Editor → private → staging_testers**.
+Membership changes require no migration, PR or redeployment.
+
+| Action | Operator change | Effect |
+| --- | --- | --- |
+| Add a tester | Insert the approved school `email` with `active = true`. Keep one row per normalised address. | The tester can register and verify their own inbox. Adding a row creates no account or invitation. |
+| Suspend or reinstate | Set `active` to `false` or `true`. | The next protected request uses the new status, including for an existing session. |
+| Remove a tester | Delete the row. | The address loses eligibility. Auth account deletion and clearing browser data are separate actions. |
+
+Use real addresses only for consenting, approved testers in staging. Treat them as personal
+data, keep them out of Git and test evidence, and use synthetic timetables throughout.
 
 ## Browser state
 
@@ -54,10 +88,18 @@ revokes both App Passwords. See [handover](MIGRATION.md#ownership-after-handover
 Prefix every staging subject, including recovery, with `[STAGING]` so the environment stays
 visible even if Outlook displays a saved contact name. Delivery to SIT Outlook is unverified.
 
-The [built-in Supabase sender](https://supabase.com/docs/guides/auth/auth-smtp) is team-only
-and limited to two messages per hour. The dashboard's custom SMTP default is 30 per hour.
-For 30–40 registrations plus resends, the proposed initial Supabase limit is **60 emails
-per hour per project**. [Personal Gmail's ceiling](https://support.google.com/mail/answer/22839?hl=en)
+### Staging settings
+
+| Setting | Staging decision |
+| --- | --- |
+| Password | Minimum 10 characters, no required character classes |
+| Confirmation | Require email confirmation before first sign-in. Use a six-digit code for signup. |
+| Email OTP expiration | 600 seconds (10 minutes). [Recovery links share this expiry](https://supabase.com/docs/guides/auth/auth-email-passwordless). |
+| Sending limits | 60 emails per hour for the project. Each user has a [60-second wait](https://supabase.com/docs/guides/auth/rate-limits) before repeating a request of the same type. |
+
+The signup and recovery templates are configured. Verify delivery, expiry and recovery
+redirects on staging. Review passwordless sign-in separately before opening registration.
+SIT production needs its own settings review. [Personal Gmail's ceiling](https://support.google.com/mail/answer/22839?hl=en)
 is **500 emails per day per account**, shared across all projects using that mailbox.
 
 [Brevo](https://help.brevo.com/hc/en-us/articles/14925263522578) is a fallback candidate
@@ -68,8 +110,11 @@ if Gmail delivery fails. Free addresses may be rewritten.
 - On staging, an authorised tester checks verification and recovery in their own SIT Outlook
   inbox, including the sender, subject prefix and destination of any links. Repeat for the
   approved production sender, with production links and no staging prefix.
-- Direct signup and UI signup enforce the same eligibility rules. Verification, resend and
-  recovery work in the intended environment.
+- Test UI and direct signup with synthetic local accounts for both domains. Allow active
+  entries only. Reject an empty list, missing or inactive entries, and external or lookalike
+  domains even if listed. Reject incorrect, expired and reused codes. Test resend and recovery.
+- Suspend a tester with a live session and a warm cache. The next protected request must fail.
+  Repeat after changing to an ineligible address. Confirm the browser cannot read or edit the list.
 - Signed-out and unverified requests receive no protected data, even via share links or
   after a verified user warms the cache.
 - In one browser, A's picks survive expiry and sign-in. B sees only B's state. Logs,

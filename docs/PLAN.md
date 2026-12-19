@@ -20,7 +20,7 @@ including auto-pick, sharing, calendar export and the acceptance checks in §6. 
 | --- | --- |
 | Implemented | Next.js shell, synthetic data, browser plans, clash logic, mock sharing, CI and the dataset migration |
 | Next · M2 | Implement [school sign-in](AUTHENTICATION.md) with disposable Supabase tests, then verify it on [shared staging](INFRASTRUCTURE.md#deployment-workflow). Auth can proceed independently of the importer. |
-| Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. Deployment credentials and email delivery still need end-to-end verification. |
+| Staging setup | The Gmail mailbox, Singapore Supabase project and Vercel project exist. GitHub restricts staging to `main`. The [email limits](AUTHENTICATION.md#staging-settings) were saved and the signup and recovery templates configured. Deployment, inbox delivery and recovery remain unverified. |
 | Pending | Real inputs and importer, protected dataset reads, automatic deployments and [SIT launch](MIGRATION.md). |
 
 ## 2. Data sources and how they join
@@ -160,11 +160,15 @@ on mock data, so the UI isn't waiting on the real APA file.
 
 **Authentication** · [Access model and acceptance criteria](AUTHENTICATION.md)
 
+- [x] Document [staging eligibility](AUTHENTICATION.md#eligibility-by-environment), tester
+  administration and independent production registration.
+- [ ] Add an empty private tester table, RLS and a Before User Created hook in a migration.
+  Require an active full-address match and an exact student or staff domain on staging.
+  Test direct signup and denied browser access to the list with synthetic accounts.
 - [ ] Align the environment template and validation with the [M2 configuration](INFRASTRUCTURE.md#configuration-boundaries).
-  Enable email confirmation locally and test with the local inbox.
-- [ ] Enforce the exact domain `sit.singaporetech.edu.sg` in Supabase Auth's Before User Created
-  hook. Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
-  Test direct signup outside the domain and rejection of expired or incorrect codes.
+  Enable email confirmation locally and test the [staging password and OTP settings](AUTHENTICATION.md#staging-settings) with Mailpit.
+- [ ] Verify the emailed code before Setup and use a BACMODS password for later sign-ins.
+  Check current eligibility on every protected request, including after suspension or email change.
 - [ ] Connect resend, password recovery, sign-out and session refresh. Protect Setup, the planner
   and share links. Isolate saved plans and in-memory state for each account.
 
@@ -175,6 +179,8 @@ on mock data, so the UI isn't waiting on the real APA file.
   and [sender settings](AUTHENTICATION.md#email-delivery) for each environment.
 - [x] Restrict the GitHub `staging` environment to the `main` branch only.
 - [ ] Confirm the account owners, project targets, tester access and recovery arrangements.
+- [ ] Verify the deployed hook and server checks before opening staging registration to
+  approved testers. Confirm that missing configuration denies access.
 - [ ] Verify Gmail SMTP delivery, the staging sender and subject prefix, and recovery in an
   authorised SIT Outlook inbox.
 - [ ] Deploy the tested commit after CI passes. Verify that tags, other branches, PRs and
@@ -239,6 +245,8 @@ on mock data, so the UI isn't waiting on the real APA file.
   for use and publication of the real timetable.
 - [ ] Provision fresh SIT projects, apply reviewed migrations and reproduce Auth settings.
   Configure production values and a separate GitHub `production` environment with manual approval.
+- [ ] Confirm the production audience with SIT. Test independent registration and verification
+  using an eligible tester's inbox without copying any staging membership or accounts.
 - [ ] On the approved hosted project, configure Supabase Auth email delivery with an approved SMTP
   sender. Verify registration codes arrive in SIT Outlook inboxes and allow for resends during the
   expected burst of 30–40 students. Repeat the M2 access tests before releasing real data.
@@ -300,7 +308,8 @@ Open questions:
 1. What is the T2 registration date?
 2. Does registration happen per section (so `SectionList` must match its codes exactly)?
 3. How does the APA file mark the trimester, so a yearly file can be split?
-4. Which hosting accounts, sender and school-email processing arrangements will SIT approve?
+4. Which hosting accounts, sender, school-email processing arrangements and production
+   audiences (including any staff access) will SIT approve?
 5. Who will own the repository and recovery methods after handover? Will SIT retain staging?
 
 Answered:
