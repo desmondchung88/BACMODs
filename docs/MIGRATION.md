@@ -1,8 +1,22 @@
 # SIT production and handover
 
-**Decision** · SIT production runs the same application revision in fresh SIT-owned projects.
-Staging can be retired without affecting students. The [environment boundaries](INFRASTRUCTURE.md#environments)
-apply even if both deployments eventually share an email provider.
+**Decision** · Production uses the tested application revision in fresh Vercel and Supabase
+projects. Keep the [environment boundaries](INFRASTRUCTURE.md#environments) intact so the
+team can retire staging independently.
+
+## Production ownership
+
+SIT has yet to approve an arrangement. Both options require separate production projects.
+
+| Option | Who controls production |
+| --- | --- |
+| SIT provides accounts | SIT provisions the projects and grants maintainers the access needed for release and support. |
+| SIT approves the dedicated BACMODS accounts | Create a second project on each provider. Transfer control to the approved successor through provider roles or project transfers. Each operator uses their own login. |
+
+Before choosing the second option, confirm the plans permit the intended use and review
+shared quotas, administrator access and account recovery with SIT. A single administrator
+or account suspension could affect both environments. Verify that staging deployment
+credentials cannot change production. Resolve any access overlap before launch.
 
 ## What carries over
 
@@ -59,6 +73,7 @@ details kept in a private operator record.
   deployments, mail and recovery, and previous access and tokens are revoked. Review the
   active tester list with the successor and remove obsolete entries.
 - **Retired staging** · The staging job, secrets, tester list, test accounts, redirects and projects can
-  be removed with approval once production independence is verified. If production uses the
+  be removed with approval once production independence is verified. Retain any provider
+  account, team or organisation that still owns production. If production uses the
   same mailbox, keep it active and revoke only the staging App Password. Verify production
   sign-in and recovery email after the old staging URLs stop serving the app.

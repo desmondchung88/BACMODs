@@ -47,8 +47,9 @@ Keep the ERD deferred while data approval is pending.
   controlled test accounts. A tester's school email is personal data. Include the
   authentication provider, mail delivery, account identifiers in browser storage and
   retention in the privacy review. Keep test evidence free of credentials and identifiers.
-  SIT approval for real timetable release, school-owned hosting and the production sender
-  remains pending. See [infrastructure](INFRASTRUCTURE.md) and [handover](MIGRATION.md).
+  Production requires separate [projects](INFRASTRUCTURE.md#environments). SIT approval
+  for the [hosting arrangement](MIGRATION.md#production-ownership), production sender
+  and real timetable release remains pending.
 - **Delivery.** The pilot covers setup, eligible module selection, timetable generation, clash
   highlighting, browser save/restore, auto-pick, plan sharing, print/PDF, iCalendar export and
   official enrolment guidance. Document what a student sends when sharing a plan in the
