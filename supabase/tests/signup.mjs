@@ -30,9 +30,13 @@ async function verificationCode(email) {
     const { messages } = await (await fetch(mailpit + "/messages")).json();
     const message = messages.find((m) => m.To.some((to) => to.Address === email));
     if (message) {
-      const { HTML } = await (await fetch(mailpit + "/message/" + message.ID)).json();
-      const code = HTML.match(/<strong>([0-9]{6})<\/strong>/)?.[1];
-      assert.ok(code, "Expected the local six-digit confirmation template");
+      const { HTML, Text } = await (await fetch(mailpit + "/message/" + message.ID)).json();
+      // Mail clients may reformat the body. Check visible content without printing
+      // the message, confirmation link or code, including when the assertion fails.
+      const body = Text || HTML.replace(/<[^>]*>/g, " ");
+      assert.ok(body.includes("BACMODS"), `Unexpected template (link: ${HTML.includes("/verify")}, local subject: ${message.Subject.includes("[LOCAL]")})`);
+      const code = body.match(/\b[0-9]{6}\b/)?.[0];
+      assert.ok(code, `Expected six digits, received ${body.match(/[0-9]{4,}/)?.[0].length ?? 0}`);
       return code;
     }
     await wait(250);
