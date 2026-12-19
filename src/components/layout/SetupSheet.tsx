@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { SignOut } from "@/components/auth/PlannerSession";
 import ReplacePlanConfirm from "@/components/layout/ReplacePlanConfirm";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
@@ -8,7 +9,7 @@ import SelectField from "@/components/ui/SelectField";
 import TextInput from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/Toast";
 import { OFFLINE_MESSAGE, useIsOnline } from "@/hooks/use-online";
-import { planActions, savedPlanFor, usePlanState } from "@/hooks/use-plan";
+import { usePlanActions, usePlanState } from "@/hooks/use-plan";
 import { MOCK_TERM } from "@/lib/mock/dataset";
 import { lookupMockShare } from "@/lib/mock/shares";
 import type { Plan, SharePayload } from "@/lib/schemas/plan";
@@ -29,11 +30,6 @@ type SetupFormProps = {
   shareInput?: string | null;
   onDone: (fromLink?: boolean) => void;
 };
-
-function wouldReplaceSavedPlan(payload: SharePayload): boolean {
-  const saved = savedPlanFor(payload);
-  return saved !== undefined && shareChangesPlan(saved, payload);
-}
 
 export function SetupPlaceholder() {
   return (
@@ -57,6 +53,12 @@ export function SetupForm(props: SetupFormProps) {
 }
 
 function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupFormProps & { plan: Plan }) {
+  const planActions = usePlanActions();
+  function wouldReplaceSavedPlan(payload: SharePayload) {
+    const saved = planActions.savedPlanFor(payload);
+    return saved !== undefined && shareChangesPlan(saved, payload);
+  }
+
   const toast = useToast();
   const online = useIsOnline();
   const codeId = useId();
@@ -78,7 +80,7 @@ function SetupFields({ plan, submitLabel, large, shareInput, onDone }: SetupForm
     await planActions.loadShared(payload);
     toast("Plan loaded from share code");
     onDone(fromLink);
-  }, [onDone, toast]);
+  }, [onDone, planActions, toast]);
 
   useEffect(() => {
     if (!online || !autoImport || !linkedPlan || importedLink.current) return;
@@ -194,6 +196,7 @@ export default function SetupSheet({ open, onClose }: { open: boolean; onClose: 
           onDone={onClose}
         />
       ) : null}
+      <div className="mt-4 empty:hidden"><SignOut /></div>
     </BottomSheet>
   );
 }

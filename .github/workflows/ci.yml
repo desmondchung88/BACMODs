@@ -44,6 +44,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - name: Check signed-in planner flows against synthetic HTTP fixtures
+        if: steps.changes.outputs.docs_only != 'true'
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:auth
 
   auth-db:
     needs: checks

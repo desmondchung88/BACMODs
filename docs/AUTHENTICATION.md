@@ -1,15 +1,15 @@
 # Authentication and plan ownership
 
-**Current shell** · [AuthScreen](../src/components/auth/AuthScreen.tsx) has disabled forms.
-[RequireSetup](../src/components/layout/RequireSetup.tsx) checks for a configured plan.
-It provides no authentication. The [database migration](../supabase/migrations/20261219055633_auth_eligibility.sql)
-and [local Auth configuration](../supabase/config.toml) implement signup eligibility and email
-confirmation. Next.js integration and hosted activation are pending.
+**Current implementation** · Local loopback development keeps the disabled preview and
+sample planner. With Auth enabled, [PlannerPage](../src/components/auth/Access.tsx) checks
+the current verified account and database eligibility before [RequireSetup](../src/components/layout/RequireSetup.tsx)
+looks for a saved plan. Staging has the policy and signup hook configured. Keep registration
+closed pending deployment and hosted checks. Only synthetic timetables ship in this build.
 
 ## Pilot access model
 
 Supabase Auth owns credentials, verification and sessions. Next.js owns authorisation.
-SMTP delivers messages. The proposed integration uses `@supabase/supabase-js` and
+SMTP delivers messages. The integration uses `@supabase/supabase-js` and
 [`@supabase/ssr`](https://supabase.com/docs/guides/auth/server-side/creating-a-client) for cookie-based sessions.
 
 | Boundary | Behaviour |
@@ -22,6 +22,22 @@ SMTP delivers messages. The proposed integration uses `@supabase/supabase-js` an
 **Open sample planner** is local-only. After sign-in the app resumes a saved plan or opens
 Setup. A validated share code and internal destination can survive sign-in. Replacing a
 different saved plan requires confirmation. [Screen states](../design.md#7-states)
+
+### Session and recovery
+
+The browser posts to [the session handler](../src/app/auth/session/route.ts) on the configured
+origin. The server SDK handles session tokens in HTTP-only cookies. The proxy refreshes cookies.
+Protected pages verify the current user with Supabase Auth and query eligibility using a separate
+server client on each request. Deny access if either check fails. Active tabs recheck on
+visibility changes, reconnect and at one-minute intervals.
+
+Recovery uses PKCE. Open the email in the same browser that requested it. The exact redirect
+is `APP_URL/auth/callback`. The callback moves the single-use code into a short-lived HTTP-only
+cookie. Submitting a new password exchanges it using the browser's verifier and checks current
+eligibility. The recovery session stays separate from the planner. Sign in after the reset.
+Verify the hosted recovery template and Outlook delivery after deployment.
+Next.js excludes callback requests from its development access log. Check hosted
+logging and redaction separately before testing recovery with a real inbox.
 
 ## Eligibility by environment
 
@@ -53,7 +69,7 @@ The single row in `private.auth_policy` selects the policy. No row means deny al
 | Caller | Entry point | Contract |
 | --- | --- | --- |
 | Supabase Auth | `public.before_user_created(event jsonb)` | Read `user.email` and return an empty object for approval or a generic 403 error. |
-| Trusted Next.js server, pending integration | `public.email_is_eligible(candidate text)` | Pass the current confirmed address from Supabase Auth using the server secret. Require a true result before serving protected data. |
+| Trusted Next.js server | `public.email_is_eligible(candidate text)` | Pass the current confirmed address from Supabase Auth using the server secret. Require a true result before serving protected data. |
 
 Both use the same private predicate. Neither entry point accepts the environment from the
 caller. Browser roles cannot execute these functions or read the tables. A hook alone cannot
@@ -104,8 +120,8 @@ data, keep them out of Git and test evidence, and use synthetic timetables throu
 
 ## Browser state
 
-[use-plan.ts](../src/hooks/use-plan.ts) currently keys plans by programme, intake and term.
-M2 adds the Supabase user ID to that scope and isolates active pointers and pending edits.
+[use-plan.ts](../src/hooks/use-plan.ts) scopes plans by account ID, programme, intake and term.
+Each account has its own active pointer, store and pending edits.
 Mock and legacy plans remain separate. Sign-out clears visible state across tabs. Reopening
 an expired session requires sign-in before restoring picks.
 

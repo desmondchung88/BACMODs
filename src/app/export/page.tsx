@@ -1,10 +1,15 @@
+import { PlannerPage } from "@/components/auth/Access";
 import AppFrame from "@/components/layout/AppFrame";
 import ExportScreen from "@/components/export/ExportScreen";
 
-export default function ExportPage() {
+export const instant = false;
+
+export default function ExportPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <AppFrame>
-      <ExportScreen />
-    </AppFrame>
+    <PlannerPage path="/export" searchParams={searchParams}>
+      <AppFrame>
+        <ExportScreen />
+      </AppFrame>
+    </PlannerPage>
   );
 }

@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+// This is input validation only. The database determines current membership.
+const schoolEmail = z.string().trim().toLowerCase().max(254)
+  .regex(/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:sit\.)?singaporetech\.edu\.sg$/)
+  .refine(email => email.split("@")[0].length <= 64);
+
+const password = z.string().min(10).max(256);
+export const authRequest = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("register"), email: schoolEmail, password }),
+  z.object({ action: z.literal("sign-in"), email: schoolEmail, password: z.string().min(1).max(256) }),
+  z.object({ action: z.literal("verify-email"), email: schoolEmail, code: z.string().regex(/^\d{6}$/) }),
+  z.object({ action: z.literal("resend"), email: schoolEmail }),
+  z.object({ action: z.literal("forgot-password"), email: schoolEmail }),
+  z.object({ action: z.literal("reset-password"), password }),
+  z.object({ action: z.literal("sign-out") }),
+  z.object({ action: z.literal("check") }),
+]);
+
+export type AuthAction = z.infer<typeof authRequest>["action"];
+
+export function plannerPath(value: string | null | undefined) {
+  if (!value || value.length > 1024 || !/^\/(modules|timetable|export)(?:[?#]|$)/.test(value)) return null;
+  return /[\\\s]/.test(value) ? null : value;
+}
+
+export function destination(path: string, share?: string, next?: string) {
+  const code = share?.trim().toUpperCase();
+  const page = plannerPath(path) ?? plannerPath(next);
+  const params = new URLSearchParams();
+  if (code && /^BACMODS-[A-Z0-9]{5}$/.test(code)) params.set("share", code);
+  if (page && (params.has("share") || path === "/setup")) params.set("next", page);
+  if (params.size) return "/setup?" + params.toString();
+  return page ?? (path === "/setup" ? "/setup" : "/modules");
+}
+
+// Accept only destinations the planner emits, even on a hand-edited sign-in URL.
+export function returnPath(value?: string | null) {
+  if (value?.startsWith("/setup?")) {
+    const query = new URLSearchParams(value.slice(7));
+    return destination("/setup", query.get("share") ?? undefined, query.get("next") ?? undefined);
+  }
+  return value === "/setup" ? value : plannerPath(value) ?? "/modules";
+}
