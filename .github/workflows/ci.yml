@@ -64,6 +64,14 @@ jobs:
       - name: Start local Supabase Auth, Postgres and Mailpit
         run: |
           npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor > /dev/null
+      # Auth can cache the default link if it starts before Kong serves the OTP
+      # template (supabase/cli#4668). Check the actual file before reloading Auth.
+      - name: Load the local confirmation template
+        run: |
+          docker exec supabase_auth_BACMOD wget -qO- http://supabase_kong_BACMOD:8088/email/confirmation.html \
+            | cmp - supabase/templates/confirmation.html
+          docker restart supabase_auth_BACMOD
+          timeout 45s bash -c 'until docker exec supabase_auth_BACMOD wget -q --spider http://127.0.0.1:9999/health; do sleep 1; done'
       # Only the disposable container admin can SET ROLE to both API callers.
       - name: Test database grants and eligibility
         run: docker exec -i supabase_db_BACMOD psql -X -q -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < supabase/tests/auth_eligibility.sql

@@ -84,6 +84,9 @@ The [auth tests](../supabase/tests) require a disposable local Supabase stack wi
 and an empty tester list. The SQL assertions roll back. The direct signup test creates synthetic
 users and Mailpit messages on the disposable runner. Never run it against hosted projects or
 an existing development database. See the `auth-db` job for the exact commands.
+If local signup sends a default link, check that Kong serves the confirmation template
+and restart only the local Auth container as in CI. Auth can cache a fallback during
+[startup](https://github.com/supabase/cli/issues/4668).
 
 GitHub Actions runs `checks` on pull requests and pushes to `main`, then runs `e2e` and `auth-db`.
 Markdown-only pull requests skip both integration jobs. All three jobs use Node.js 24,
