@@ -3,7 +3,7 @@
 import ClassRow from "@/components/modules/ClassRow";
 import Button from "@/components/ui/Button";
 import { MODULE_STYLES } from "@/components/ui/module-color";
-import { planActions } from "@/hooks/use-plan";
+import { usePlanActions } from "@/hooks/use-plan";
 import { lessonTypesOf } from "@/lib/plan";
 import type { Module, TermDataset } from "@/lib/schemas/dataset";
 import type { Plan } from "@/lib/schemas/plan";
@@ -20,6 +20,7 @@ export default function ModuleCard({
   dataset: TermDataset;
   removable?: boolean;
 }) {
+  const planActions = usePlanActions();
   const style = MODULE_STYLES[plan.colors[module.code] ?? "slate"];
   const lessonTypes = new Set([...lessonTypesOf(module), ...Object.keys(plan.selection[module.code] ?? {})]);
   return (

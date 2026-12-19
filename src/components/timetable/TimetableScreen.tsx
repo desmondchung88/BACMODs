@@ -8,11 +8,12 @@ import WeekView from "@/components/timetable/WeekView";
 import Banner from "@/components/ui/Banner";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { useIsDesktop } from "@/hooks/use-desktop";
-import { planActions, usePlanState } from "@/hooks/use-plan";
+import { usePlanActions, usePlanState } from "@/hooks/use-plan";
 import { MOCK_DATASET, MOCK_TERM } from "@/lib/mock/dataset";
 import { hasSaturday, planClashes } from "@/lib/plan";
 
 export default function TimetableScreen() {
+  const planActions = usePlanActions();
   const { plan, loaded } = usePlanState();
   const desktop = useIsDesktop();
   if (!loaded) {

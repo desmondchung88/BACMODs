@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import SectionOption from "@/components/modules/SectionOption";
 import Chip from "@/components/ui/Chip";
 import Icon from "@/components/ui/Icon";
-import { planActions } from "@/hooks/use-plan";
+import { usePlanActions } from "@/hooks/use-plan";
 import { lessonTypeName, shortLabel } from "@/lib/class-types";
 import { clashSummary, sectionLines } from "@/lib/format";
 import { clashPartners, resolveSection, sectionsOfType } from "@/lib/plan";
@@ -23,6 +23,7 @@ export default function ClassRow({
   plan: Plan;
   dataset: TermDataset;
 }) {
+  const planActions = usePlanActions();
   const [open, setOpen] = useState(false);
   const listId = useId();
   const color = plan.colors[module.code] ?? "slate";

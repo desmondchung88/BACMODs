@@ -57,9 +57,10 @@ test("setup works for the current tab when storage writes are blocked", async ({
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => { throw new DOMException("Storage unavailable", "QuotaExceededError"); };
   });
-  await page.goto("/export");
+  await page.goto("/export#saved");
   await page.getByRole("button", { name: "Start planning" }).click();
   await expect(page.getByRole("button", { name: "Copy list" })).toBeEnabled();
+  await expect(page).toHaveURL("/export#saved");
   await page.reload();
   await expect(page.getByRole("button", { name: "Start planning" })).toBeVisible();
 });

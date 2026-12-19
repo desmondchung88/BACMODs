@@ -1,8 +1,8 @@
 # BACMODS architecture
 
 **Current runtime** · Next.js imports [synthetic datasets and shares](../src/lib/mock).
-[Planner state](../src/hooks/use-plan.ts) lives in the browser. Dataset and eligibility migrations exist,
-but the [server client](../src/lib/supabase/server.ts) is empty, the
+[Planner state](../src/hooks/use-plan.ts) lives in the browser. The
+[server client](../src/lib/supabase/server.ts) checks verified identity and eligibility. The
 [revalidation route](../src/app/api/revalidate/route.ts) returns 501 and `importer/` is a scaffold.
 
 **Staging demonstration** · The first hosted release will use Supabase for authentication
@@ -133,16 +133,16 @@ public. The staging app must enforce tester access even on its main URL.
 
 The [application template](../.env.example) covers Next.js and importer variables only.
 GitHub environment secrets and Supabase Auth settings, including SMTP credentials, stay
-outside `.env.example`. M2 will add the missing application variables.
+outside `.env.example`. Only local loopback requests outside Vercel can use sample mode.
 
 | Scope | Configuration |
 | --- | --- |
 | GitHub environment, per target | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
 | Next.js runtime | `APP_URL`, `AUTH_ENABLED`. Both hosted targets require auth. |
-| Browser | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for Auth |
+| Public Auth settings | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the server's user-scoped Auth client |
 | Server and authorised importer | `SUPABASE_URL` for the same project, `SUPABASE_SECRET_KEY` for database access, `REVALIDATE_SECRET` for cache invalidation |
 | Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for project eligibility, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |
-| Project database | [Private policy and hook](AUTHENTICATION.md#project-policy-and-hook) with an empty [tester allowlist](AUTHENTICATION.md#managing-staging-testers). Only staging checks list membership. The policy is set separately for each project. |
+| Project database | [Private policy and hook](AUTHENTICATION.md#project-policy-and-hook) with a private [tester allowlist](AUTHENTICATION.md#managing-staging-testers) populated separately in staging. Only staging checks list membership. The policy is set separately for each project. |
 
 **Database access.** [Data API](https://supabase.com/docs/guides/api/securing-your-api) on,
 automatic grants off, automatic RLS on. [Migrations](../supabase/migrations) also enable RLS

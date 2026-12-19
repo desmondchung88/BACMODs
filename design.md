@@ -156,7 +156,9 @@ asks for the one-time code sent to the student's school inbox. Returning student
 their verified school email and password. Supabase Auth manages these steps and the session.
 Both hosted environments hide **Open sample planner**. Staging is limited to authorised testers
 using synthetic timetables. The [access model](docs/AUTHENTICATION.md) covers verification
-retries, recovery and sign-out. Their UI states and copy are pending.
+retries, recovery and sign-out. Use **Resend code** on verification and **Forgot password?**
+on sign-in. Display progress on the submit button and errors in the card's alert banner.
+On Setup, show **Sign out** below the form. In the planner, put it in **Your plan**.
 
 After sign-in, resume the account's saved plan on that browser if it has one. Otherwise open Setup
 to collect programme, intake and trimester. A valid share link can supply those choices after
@@ -165,9 +167,8 @@ home page. On browser reopen, a valid session lets the student resume directly. 
 required again, restore the same account's plan after it succeeds.
 
 **Mock-data shell.** The home page opens the Sign in preview. Its Register link opens registration.
-The email verification screen is available at `/verify-email` for review. Supabase will open that
-step after registration is connected. Account inputs and submit buttons are disabled until Supabase
-Auth is available. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
+The email verification screen is available at `/verify-email` for review. The local preview
+keeps account inputs and submit buttons disabled. **Open sample planner** opens Setup at `/setup`. Existing sample share links open
 Setup to load or review the shared plan.
 
 | State | Source treatment and implementation guidance |

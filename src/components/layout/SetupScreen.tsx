@@ -2,6 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { plannerPath } from "@/lib/auth/policy";
+import { bookmarkPath } from "./bookmark";
+import { SignOut } from "@/components/auth/PlannerSession";
 import { SetupForm, SetupPlaceholder } from "@/components/layout/SetupSheet";
 import { MOCK_DATASET } from "@/lib/mock/dataset";
 
@@ -11,18 +14,8 @@ function StartPlanning() {
   const next = params.get("next");
 
   function finish(fromLink?: boolean) {
-    let destination = "/modules";
-    if (next?.startsWith("/")) {
-      try {
-        const url = new URL(next, window.location.origin);
-        if (url.origin === window.location.origin && url.pathname !== "/" && url.pathname !== "/setup" && !url.pathname.startsWith("//")) {
-          destination = url.pathname + url.search + url.hash;
-        }
-      } catch {
-        // An invalid return link still leads to the student's modules.
-      }
-    }
-    if (fromLink || next) router.replace(destination);
+    const destination = plannerPath(next) ?? "/modules";
+    if (fromLink || next) router.replace(bookmarkPath(destination));
     else router.push(destination);
   }
 
@@ -52,6 +45,7 @@ export default function SetupScreen() {
       <p className="text-small text-fg-secondary">
         Unofficial planning tool. Check the registration system before you register. Sample data · version {MOCK_DATASET.version}
       </p>
+      <SignOut />
     </div>
   );
 }
