@@ -86,7 +86,7 @@ for (const email of [student, staff]) {
 console.log("Direct signup, confirmation and replay checks passed.");
 
 async function appRequest(action, fields) {
-  return fetch(origin + "/auth/session", {
+  return fetch(origin + "/auth/attempt", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(15_000),
     headers: { Origin: origin, "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...fields }),
@@ -126,7 +126,8 @@ async function checkRecovery(retryPassword) {
   // Use one browser cookie jar for all accounts. Follow each redirect manually
   // so only the local Auth server and Next app ever receive a request.
   const jar = await request.newContext({ baseURL: origin, timeout: 15_000 });
-  const submit = data => jar.post("/auth/session", { headers: { Origin: origin }, data, maxRedirects: 0 });
+  const submit = data => jar.post(data.action === "forgot-password" ? "/auth/attempt" : "/auth/session",
+    { headers: { Origin: origin }, data, maxRedirects: 0 });
   try {
     const resets = [];
     for (const email of [student, fresh, retry]) {

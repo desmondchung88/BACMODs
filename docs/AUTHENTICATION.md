@@ -44,9 +44,31 @@ address cooldown. Delivery timing and direct Auth responses can still reveal eli
 Keep tester records private and limit requests. Before production, check whether server
 egress shares [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) across users.
 
+### Bot protection
+
+Hosted clients send sign-in, registration, resend, OTP verification and recovery requests to
+`POST /auth/attempt`. The [handler](../src/app/auth/handle.ts) requires a human verdict from
+[Vercel BotID Basic](https://vercel.com/docs/botid/get-started) before calling the database or
+Auth. An unavailable check stops the request. The [staging firewall](INFRASTRUCTURE.md#staging-firewall)
+limits attempts by IP. Session checks, sign-out and completing an existing reset with its
+matching cookies use `POST /auth/session`. Each endpoint rejects actions assigned to the other.
+
+Sign-in, registration, resend and requesting a reset also need a fresh
+[Turnstile response](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/).
+Next.js checks its presence and shape. [Supabase Auth](https://supabase.com/docs/guides/auth/auth-captcha)
+verifies it once using the secret configured there. OTP verification uses BotID and rate
+limits. On that screen only **Resend code** depends on the widget. A failed check during
+recovery still gives the generic response once the request has reached Auth. It can consume
+the address's one-minute reservation. Wait a minute and retry if no email arrives.
+
+The Vercel rules only cover requests through the app. Keep Supabase CAPTCHA, rate limits,
+the eligibility hook and server checks enabled independently. Local Auth tests can omit the
+widget only outside Vercel with loopback request, app and Supabase hosts. CI uses a simulated
+widget and a separate disposable Supabase test. Hosted checks remain a release task.
+
 ### Session and recovery
 
-The browser posts to [the session handler](../src/app/auth/session/route.ts) on the configured
+The browser posts to [the auth handler](../src/app/auth/handle.ts) on the configured
 origin. The server SDK handles session tokens in HTTP-only cookies. The proxy refreshes cookies.
 Protected pages verify the current user with Supabase Auth and query eligibility using a separate
 server client on each request. Deny access if either check fails. Active tabs recheck on

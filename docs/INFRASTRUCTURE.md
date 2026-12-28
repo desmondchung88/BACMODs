@@ -129,6 +129,29 @@ project. Vercel uses Production for the [first deployment](https://vercel.com/do
 and [Standard Protection](https://vercel.com/docs/deployment-protection) leaves that domain
 public. The staging app must enforce tester access even on its main URL.
 
+## Staging firewall
+
+Pending owner approval. These settings apply only to the staging project. Merging the
+code changes neither provider and CI never runs a firewall update.
+
+- Register a managed Turnstile widget restricted to the actual staging hostname. Supply the
+  public `TURNSTILE_SITE_KEY` to the staging project's Production environment. Enable Turnstile
+  in Supabase Auth with the matching secret there only. Verify Vercel OIDC is enabled for
+  [BotID Basic](https://vercel.com/docs/botid/get-started). Missing widget configuration
+  blocks hosted Auth. The app cannot check the dashboard's CAPTCHA switch.
+- `npm run firewall:staging` prints the [CLI](https://vercel.com/docs/cli/firewall) plan offline.
+  One [rate limit](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) counts
+  POSTs under `/auth/attempt` per IP in fixed 60-second windows. Start with 60 requests
+  per window to accommodate testers behind shared campus Wi-Fi. Excess requests get HTTP 429.
+  Managed Bot Protection challenges flagged traffic project-wide.
+- After approval, confirm the staging target has a free rule slot and no pending draft.
+  `npm run firewall:staging -- --stage` creates a draft. Review both changes in Vercel
+  and publish separately. If interrupted, inspect the draft before continuing. The command
+  adds a new rule each time. Edit the existing rule for subsequent adjustments.
+- Before inviting testers, confirm the live policy, widget and [Auth flows](AUTHENTICATION.md#bot-protection)
+  on the staging hostname. Check the firewall activity for false positives and keep
+  registration closed if delivery, recovery or the hosted checks fail.
+
 ## Configuration boundaries
 
 The [application template](../.env.example) covers Next.js and importer variables only.
@@ -138,7 +161,7 @@ outside `.env.example`. Only local loopback requests outside Vercel can use samp
 | Scope | Configuration |
 | --- | --- |
 | GitHub environment, per target | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
-| Next.js runtime | `APP_URL`, `AUTH_ENABLED`. Both hosted targets require auth. |
+| Next.js runtime | `APP_URL`, `AUTH_ENABLED`, public widget key `TURNSTILE_SITE_KEY`. Both hosted targets require auth. |
 | Public Auth settings | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the server's user-scoped Auth client |
 | Server and authorised importer | `SUPABASE_URL` for the same project, `SUPABASE_SECRET_KEY` for database access, `REVALIDATE_SECRET` for cache invalidation |
 | Supabase Auth | [Before User Created hook](AUTHENTICATION.md#pilot-access-model) for project eligibility, email confirmation, site URL, redirect allowlist, templates, SMTP credentials and limits |

@@ -231,6 +231,9 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
 - [x] Document the [daily development and CI workflow](AGENT_GUIDE.md#2-environment-and-commands)
   and [sender settings](AUTHENTICATION.md#email-delivery) for each environment.
 - [x] Restrict the GitHub `staging` environment to the `main` branch only.
+- [x] Integrate [hosted authentication checks](AUTHENTICATION.md#bot-protection) and prepare a staging firewall rule.
+- [ ] Activate Turnstile and the staging firewall. Verify a normal sign-in, verification, resend,
+  recovery and sign-out on the deployed origin, including access from a shared network.
 - [ ] Confirm the account owners, project targets, tester access and recovery arrangements.
 - [ ] Verify the deployed hook and server checks before opening staging registration to
   approved testers. Confirm that missing configuration denies access.

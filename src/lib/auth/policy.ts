@@ -22,6 +22,17 @@ export const authRequest = z.discriminatedUnion("action", [
 
 export type AuthAction = z.infer<typeof authRequest>["action"];
 
+export function authEndpoint(action: AuthAction) {
+  return action === "check" || action === "sign-out" || action === "reset-password"
+    ? "/auth/session" : "/auth/attempt";
+}
+
+export function needsCaptcha(action: AuthAction) {
+  return action === "sign-in" || action === "register" || action === "resend" || action === "forgot-password";
+}
+
+export const challengeToken = z.string().max(2048).regex(/^\S+$/);
+
 // The database enforces the cooldown. This hint is only for an owner who
 // already exchanged a valid recovery code and needs a replacement link.
 export function recoveryWaitSeconds(sentAt?: string, now = Date.now()) {

@@ -32,6 +32,8 @@ let refreshLifetime = 3600;
 let throttleRefresh = false;
 let throttleHits = 0;
 const sessions = new Map();
+const challenges = new Set();
+let rejectChallenge = false;
 
 function user(email) {
   return { email, id: email === student ? "student-id" : "staff-id", email_confirmed_at: confirmed ? new Date() : null };
@@ -66,6 +68,15 @@ const api = createServer(async (req, res) => {
     return send(true);
   }
   assert.equal(req.headers.apikey === publishable, true);
+  const captcha = body.gotrue_meta_security?.captcha_token;
+  if (["/auth/v1/signup", "/auth/v1/resend", "/auth/v1/recover"].includes(endpoint) ||
+      (endpoint === "/auth/v1/token" && body.password)) {
+    assert.ok(captcha && !challenges.has(captcha), "Expected a fresh Turnstile response");
+    challenges.add(captcha);
+    if (rejectChallenge) return send({ error_code: "captcha_failed", message: "provider detail" }, 400);
+  } else {
+    assert.equal(captcha, undefined);
+  }
   const address = sessions.get(req.headers.authorization?.slice(7));
   if (endpoint === "/auth/v1/signup") {
     if (!approved.has(body.email)) return send({ message: "denied" }, 403);
@@ -142,21 +153,35 @@ const backend = "http://127.0.0.1:" + api.address().port;
 let app;
 let browser;
 try {
-  app = await startAuthServer(backend, publishable, secret);
+  app = await startAuthServer(backend, publishable, secret, "synthetic-key");
   const crossSite = await fetch(origin + "/auth/session", {
     method: "POST", headers: { Origin: "https://example.invalid", "Content-Type": "application/json" },
     body: JSON.stringify({ action: "sign-out" }),
   });
   assert.equal(crossSite.status, 403);
-  async function publicResponse(action, email) {
-    const result = await fetch(origin + "/auth/session", {
+  async function publicResponse(action, email, captchaToken = randomUUID(), path = "/auth/attempt") {
+    const result = await fetch(origin + path, {
       method: "POST", headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ action, email }),
+      body: JSON.stringify({ action, email, captchaToken }),
     });
     const cookies = result.headers.getSetCookie().map(cookie =>
       cookie.split("=")[0].replace(/-flow-[\w-]+-code-verifier$/, "-flow-ID-code-verifier"));
     return { status: result.status, cookies, body: await result.json() };
   }
+  for (const token of [null, "", " ", "x".repeat(2049), 42]) {
+    const result = await publicResponse("forgot-password", student, token);
+    assert.equal(result.status, 400);
+    assert.equal(result.body.reason, "captcha");
+    assert.equal(result.cookies.length, 0);
+  }
+  assert.equal((await publicResponse("forgot-password", student, randomUUID(), "/auth/session")).status, 400);
+  assert.equal((await publicResponse("check", staff)).status, 400);
+  assert.equal(cooldown.size, 0);
+  rejectChallenge = true;
+  assert.deepEqual(await publicResponse("forgot-password", staff),
+    await publicResponse("forgot-password", "unlisted@singaporetech.edu.sg"));
+  cooldown.clear();
+  rejectChallenge = false;
   for (const action of ["forgot-password", "register", "resend"]) {
     const known = await publicResponse(action, student);
     assert.equal(known.status, 200);
@@ -193,8 +218,8 @@ try {
   // erase the valid refresh cookie before the next successful page load.
   const expired = await browser.newContext({ baseURL: origin });
   refreshLifetime = 1; // The SDK can refresh proactively during sign-in.
-  const login = await expired.request.post("/auth/session", {
-    headers: { Origin: origin }, data: { action: "sign-in", email: staff, password },
+  const login = await expired.request.post("/auth/attempt", {
+    headers: { Origin: origin }, data: { action: "sign-in", email: staff, password, captchaToken: randomUUID() },
   });
   assert.equal(login.status(), 200);
   await wait(2100);
@@ -212,6 +237,21 @@ try {
   await expired.close();
   refreshed = false;
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+  // Never contact the widget provider. Simulate the explicit-render lifecycle.
+  const scriptGate = Promise.withResolvers();
+  await context.route("https://challenges.cloudflare.com/**", route => scriptGate.promise.then(() => route.fulfill({
+    contentType: "application/javascript",
+    body: `window.turnstile = {
+      render(element, options) {
+        if (options.sitekey !== "synthetic-key" || options["response-field"] !== false) throw Error();
+        element.style.minWidth = options.size === "compact" ? "150px" : "300px";
+        window.challenge = options;
+        options.callback(crypto.randomUUID());
+        return crypto.randomUUID();
+      },
+      remove() {}
+    };`,
+  })));
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
   const press = name => page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
@@ -236,12 +276,27 @@ try {
     await page.getByRole("textbox", { name: "SIT email" }).fill(email);
     await page.getByLabel("Password", { exact: true }).filter({ visible: true }).fill(value);
   }
-  await page.goto("/export?share=BACMODS-7KQ2X");
+  const loading = page.waitForRequest("https://challenges.cloudflare.com/**");
+  await page.goto("/export?share=BACMODS-7KQ2X", { waitUntil: "domcontentloaded" });
   await heading("Sign in");
+  await loading;
   await expect(page.getByText("Open sample planner")).toHaveCount(0);
   await page.getByRole("link", { name: "Register" }).click();
   await heading("Register");
   await page.getByRole("textbox", { name: "SIT email" }).fill(student);
+  const sendCode = page.getByRole("button", { name: "Send code" });
+  await expect(sendCode).toBeDisabled();
+  scriptGate.resolve();
+  await expect(sendCode).toBeEnabled();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => window.challenge["expired-callback"]());
+  await expect(sendCode).toBeDisabled();
+  await page.evaluate(() => window.challenge.callback(crypto.randomUUID()));
+  rejectChallenge = true;
+  await press("Send code");
+  await expect(page.getByText(/Security check failed/)).toBeVisible();
+  await expect(page.getByText(/provider detail/)).toHaveCount(0);
+  rejectChallenge = false;
   await press("Send code");
   await heading("Verify your email");
   await press("Resend code");
@@ -249,6 +304,11 @@ try {
   assert.ok(resent);
   await page.getByLabel("New password").fill(password);
   await page.getByLabel("Verification code").fill("111111");
+  await page.route("**/auth/attempt", route => route.fulfill({ status: 403, json: { ok: false, reason: "bot" } }),
+    { times: 1 });
+  await press("Verify email");
+  await expect(page.getByText(/verify your browser/)).toBeVisible();
+  await expect(page.getByText(/Complete the new check/)).toHaveCount(0);
   await press("Verify email");
   await expect(page.getByRole("alert").filter({ hasText: "Check the code" })).toBeVisible();
   await page.getByLabel("Verification code").fill("001234");
@@ -298,6 +358,9 @@ try {
   await peer.close();
   await page.setViewportSize({ width: 1024, height: 900 });
   await credentials(staff);
+  await page.route("**/auth/attempt", route => route.fulfill({ status: 429, body: "Rate limited" }), { times: 1 });
+  await press("Sign in");
+  await expect(page.getByText(/Too many attempts/)).toBeVisible();
   authStatus = 429;
   await press("Sign in");
   await expect(page.getByText(/Too many attempts/)).toBeVisible();
@@ -404,8 +467,8 @@ try {
   // A throttled second request must preserve the original link.
   const callsBeforeRetry = recoveryCalls;
   throttleRecovery = true;
-  const retry = await context.request.post("/auth/session", {
-    headers: { Origin: origin }, data: { action: "forgot-password", email: student },
+  const retry = await context.request.post("/auth/attempt", {
+    headers: { Origin: origin }, data: { action: "forgot-password", email: student, captchaToken: randomUUID() },
   });
   assert.equal(retry.status(), 200);
   assert.equal(recoveryCalls, callsBeforeRetry);
@@ -485,7 +548,9 @@ try {
   // A signed-out browser must not be able to resume any pending recovery.
   cooldown.clear();
   const clearing = await browser.newContext({ baseURL: origin });
-  const submit = data => clearing.request.post("/auth/session", { headers: { Origin: origin }, data });
+  const submit = data => data.action === "forgot-password"
+    ? clearing.request.post("/auth/attempt", { headers: { Origin: origin }, data: { ...data, captchaToken: randomUUID() } })
+    : clearing.request.post("/auth/session", { headers: { Origin: origin }, data });
   await Promise.all([student, staff].map(email => submit({ action: "forgot-password", email })));
   const pendingLinks = [latest(student), latest(staff)];
   await Promise.all(pendingLinks.map(link => clearing.request.get(link.href, { maxRedirects: 0 })));
@@ -528,7 +593,10 @@ try {
   await delayed.close();
   for (const reason of ["update", "suspended"]) {
     const failed = await browser.newPage({ baseURL: origin, viewport: { width: 390, height: 844 } });
+    await failed.route("https://challenges.cloudflare.com/**", route => route.abort());
     await failed.goto("/verify-email");
+    await expect(failed.getByText(/Security check unavailable/)).toBeVisible();
+    await expect(failed.getByRole("button", { name: "Resend code" })).toBeDisabled();
     await failed.getByLabel("SIT email").fill(student);
     await failed.getByLabel("New password").fill(randomUUID());
     await failed.getByLabel("Verification code").fill("001234");

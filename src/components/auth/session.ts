@@ -1,4 +1,4 @@
-import type { AuthAction } from "@/lib/auth/policy";
+import { authEndpoint, type AuthAction } from "@/lib/auth/policy";
 
 export class AuthFailure extends Error {
   constructor(readonly status: number, readonly reason?: string, readonly retryAfter?: number) {
@@ -8,7 +8,7 @@ export class AuthFailure extends Error {
 
 export async function postAuth(action: AuthAction, fields?: FormData, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(action === "check" ? 10_000 : 30_000);
-  const response = await fetch("/auth/session", {
+  const response = await fetch(authEndpoint(action), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...Object.fromEntries(fields ?? []), action }),
