@@ -40,7 +40,7 @@ export default async function AuthScreen({ step, flow }: { step: Step; flow?: st
   if (access.mode === "unavailable") return <Unavailable />;
   if (access.mode === "enabled") {
     if (access.account && step === "sign-in") redirect("/modules");
-    return <SetupFrame homeHref="/"><AuthForm key={flow} step={step} flow={flow} /></SetupFrame>;
+    return <SetupFrame homeHref="/"><AuthForm key={flow} step={step} flow={flow} siteKey={access.siteKey} /></SetupFrame>;
   }
   if (step === "forgot-password" || step === "reset-password") redirect("/");
   return <Preview step={step} />;

@@ -27,7 +27,11 @@ export function settings(env: Environment, host: string) {
       !secret?.startsWith("sb_secret_")) {
     return { mode: "unavailable" } as const;
   }
-  return { mode: "enabled", origin, url, publishable, secret } as const;
+  const loopback = !hosted && local(host) && local(new URL(origin).host) && local(new URL(url).host);
+  const siteKey = env.TURNSTILE_SITE_KEY ?? "";
+  if ((!loopback && (!siteKey || /^[123]x0{18}/.test(siteKey))) ||
+      (siteKey && !/^[\w-]{3,100}$/.test(siteKey))) return { mode: "unavailable" } as const;
+  return { mode: "enabled", origin, url, publishable, secret, siteKey, botId: !loopback } as const;
 }
 
 export type AuthSettings = Extract<ReturnType<typeof settings>, { mode: "enabled" }>;

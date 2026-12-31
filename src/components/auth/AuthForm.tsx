@@ -6,7 +6,8 @@ import { useSearchParams } from "next/navigation";
 import Banner from "@/components/ui/Banner";
 import Button from "@/components/ui/Button";
 import TextInput from "@/components/ui/TextInput";
-import { authRequest, returnPath, type AuthAction } from "@/lib/auth/policy";
+import { authRequest, needsCaptcha, returnPath, type AuthAction } from "@/lib/auth/policy";
+import Challenge from "./Challenge";
 import { AuthFailure, changeSession, postAuth } from "./session";
 
 export type Step = Exclude<AuthAction, "resend" | "sign-out" | "check">;
@@ -28,12 +29,15 @@ const errors = {
 };
 const linkClass = "focus-ring rounded-chip font-medium text-primary underline underline-offset-2";
 
-export default function AuthForm({ step, flow }: { step: Step; flow?: string }) {
+export default function AuthForm({ step, flow, siteKey }: { step: Step; flow?: string; siteKey: string }) {
   const params = useSearchParams();
   const target = returnPath(params.get("returnTo"));
   const query = params.has("returnTo") ? "?returnTo=" + encodeURIComponent(target) : "";
   const [screen, setScreen] = useState(step);
   const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState("");
+  const [challenge, setChallenge] = useState(0);
+  const waiting = !!siteKey && !token;
   const retry = step === "forgot-password" ? params.get("retryUntil") : null;
   const retryUntil = retry && /^\d{13}$/.test(retry) ? Number(retry) : 0;
   const [remaining, setRemaining] = useState<number | null>(retryUntil ? null : 0);
@@ -64,6 +68,7 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
     if (busy || remaining !== 0) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const request = submitter?.id === "resend" ? "resend" : screen;
+    if (waiting && needsCaptcha(request)) return;
     const submittedUrl = window.location.href;
     const fields = new FormData(event.currentTarget);
     setError("");
@@ -79,6 +84,7 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
       fields.delete("code");
       fields.delete("password");
     }
+    if (siteKey && needsCaptcha(request)) fields.set("captchaToken", token);
     setBusy(true);
     try {
       const result = await postAuth(request, fields);
@@ -106,8 +112,12 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
         if (window.location.href !== submittedUrl) return;
         const deadline = Date.now() + (failure.retryAfter ?? 60) * 1000;
         window.location.replace("/forgot-password?retryUntil=" + deadline);
+      } else if (failure instanceof AuthFailure && failure.reason === "bot") {
+        setError("We couldn’t verify your browser. Reload the page and try again.");
+      } else if (failure instanceof AuthFailure && failure.reason === "captcha") {
+        setError("Security check failed. Complete the new check and try again.");
       } else if (failure instanceof AuthFailure && failure.status === 429) {
-        setError(forgot
+        setError(failure.reason === "pending"
           ? "Too many pending reset requests. Use an existing link or try again in 15 minutes."
           : "Too many attempts. Wait a minute and try again.");
       } else if (!(failure instanceof AuthFailure) || failure.status >= 500) {
@@ -116,6 +126,10 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
         setError(errors[request]);
       }
     } finally {
+      if (siteKey && needsCaptcha(request)) {
+        setToken("");
+        setChallenge(value => value + 1);
+      }
       setBusy(false);
     }
   }
@@ -142,10 +156,15 @@ export default function AuthForm({ step, flow }: { step: Step; flow?: string }) 
             minLength={choosingPassword ? 10 : 1} maxLength={256}
             helper={choosingPassword ? "Use at least 10 characters and at most 72 bytes." : undefined} />
         )}
-        <Button type="submit" size="large" fullWidth disabled={busy || remaining !== 0}>
+        {siteKey && !resetting && !verifying && <Challenge key={challenge} siteKey={siteKey} onToken={setToken} />}
+        <Button type="submit" size="large" fullWidth disabled={busy || remaining !== 0 || (waiting && needsCaptcha(screen))}>
           {busy || remaining === null ? "Please wait…" : remaining > 0 ? `Send reset link in ${remaining}s` : action}
         </Button>
-        {verifying && <Button type="submit" id="resend" variant="secondary" disabled={busy} formNoValidate>Resend code</Button>}
+        {verifying && siteKey && <>
+          <p className="text-body text-fg-secondary">Complete the security check to resend a code.</p>
+          <Challenge key={challenge} siteKey={siteKey} onToken={setToken} />
+        </>}
+        {verifying && <Button type="submit" id="resend" variant="secondary" disabled={busy || waiting} formNoValidate>Resend code</Button>}
       </form>
       {screen === "sign-in" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 text-body text-fg-secondary">

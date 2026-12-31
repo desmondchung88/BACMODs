@@ -41,7 +41,7 @@ export async function pageAccess() {
       setAll() { /* Proxy persists refreshed cookies. */ },
     });
     const account = await verifiedAccount(config, client);
-    return { mode: "enabled", account } as const;
+    return { mode: "enabled", account, siteKey: config.siteKey } as const;
   } catch {
     return { mode: "unavailable" } as const;
   }

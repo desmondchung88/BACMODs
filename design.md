@@ -169,6 +169,10 @@ On Setup, show **Sign out** below the form. In the planner, put it in **Your pla
 | Password setup failed | "Email verified. Once you have access, request a reset link to set your password." |
 | Password reused | "That’s your current password. Request a new link and choose a different password." Show the email form with "Send reset link in {seconds}s" disabled until the wait ends. |
 | Rate limit | "Too many attempts. Wait a minute and try again." |
+| Security check | Disable the relevant action until the widget completes. On verification, show "Complete the security check to resend a code." above the widget and keep **Verify email** available. |
+| Check rejected | "Security check failed. Complete the new check and try again." |
+| Check unavailable | "Security check unavailable. Reload the page to try again." |
+| Browser check declined | "We couldn’t verify your browser. Reload the page and try again." |
 | Reset requested | "If the account is eligible, check your SIT Outlook inbox for a reset link. Allow a minute between requests." |
 | Pending reset limit | "Too many pending reset requests. Use an existing link or try again in 15 minutes." |
 | Planner activation | "Checking account access…" until the current account is confirmed. On Back, Forward and tab return, keep the previous planner hidden during this check. |
