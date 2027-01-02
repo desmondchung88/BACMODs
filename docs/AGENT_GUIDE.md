@@ -59,7 +59,10 @@ is for checking merged changes against hosted services with approved testers.
 
 **First staging demo.** Deploy the planner with bundled synthetic data and hosted tester
 authentication. Leave `published_datasets` empty. Defer the importer and backend timetable
-reads until the team agrees on the schema. The [admin panel](PLAN.md#proposed-admin-panel)
+reads until the team agrees on the schema. Keep direct fixture reads for the demo.
+After review, use the [shared term reader](PLAN.md#timetable-data-access) with synthetic
+staging publications and independently approved production inputs.
+The [admin panel](PLAN.md#proposed-admin-panel)
 is for discussion at the demo. Wait for professor approval before implementing it.
 
 Run the CI checks locally.
@@ -242,6 +245,10 @@ Before saying a task is finished:
 
 ### Branches and pull requests
 
+- `main` is the only permanent branch. Use short-lived branches and PRs. The planned
+  [deployment workflow](INFRASTRUCTURE.md#deployment-workflow) uses GitHub environments
+  for automatic staging and [manual production releases](MIGRATION.md#production-release)
+  of specific accepted commits. Do not create persistent environment branches.
 - **All work happens on a branch, never on `main`.** That covers features, bug fixes, docs, chores
   and config, however small.
 - Name the branch after the type of work: `feat/s1-shell`, `fix/clash-week-overlap`,
