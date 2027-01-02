@@ -75,6 +75,28 @@ npm run test
 npm run build
 ```
 
+### Secret checks before pushing
+
+Use [Gitleaks](https://github.com/gitleaks/gitleaks) at the version pinned in the
+[guard workflow](../.github/workflows/guards.yml). Stage the intended files first,
+including new files. From the repository root, run the first two checks before
+committing and the history scan after committing, before pushing.
+
+```powershell
+git diff --cached --check
+gitleaks git --staged --redact=100 --ignore-gitleaks-allow .
+gitleaks git --redact=100 --ignore-gitleaks-allow '--log-opts=--all --root --diff-merges=first-parent --no-ext-diff --no-textconv' .
+```
+
+The history scan covers commits reachable from local refs. Use a full checkout
+with current remote refs. The staged scan covers pending additions to the index.
+Neither includes untracked files. The GitHub guard separately scans the PR commit range.
+Stop on a finding or scanner error. Report the scope and result in the PR validation
+notes without printing matched values. If a real credential was exposed, notify the
+owner privately and arrange rotation before continuing.
+
+### Browser and Auth checks
+
 To reproduce the S1 browser job locally, pass the checked-out commit to the image build and enable the Playwright check
 that compares the page's `bacmods-git-commit` metadata with `git rev-parse HEAD`.
 
@@ -233,7 +255,8 @@ notices.
 
 Before saying a task is finished:
 
-1. `npm run lint` passes, and `typecheck` and `test` pass once they exist.
+1. Check whitespace and [scan for secrets](#secret-checks-before-pushing). Run
+   `npm run lint`, `npm run typecheck` and `npm run test`. Record each result.
 2. New logic in `src/lib/` has tests, including the edge cases named in `docs/PLAN.md`.
 3. UI changes were checked in a browser at 390 px, and for clashes, empty and error states where
    relevant. Say what you checked and what you couldn't.

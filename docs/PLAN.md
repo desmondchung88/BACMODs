@@ -360,6 +360,10 @@ requires the real workbook.
 
 ## 6. Testing approach
 
+- [x] Include [redacted secret scans](AGENT_GUIDE.md#secret-checks-before-pushing) of staged
+  changes and reachable Git history in PR validation alongside whitespace, lint, type
+  checking and unit tests. The automated PR guard checks the proposed commits separately.
+
 **CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build, Supabase Auth tests,
 Docker-backed Playwright tests (Chromium, with key journeys also on Chrome, Edge, Firefox and phone profiles) and PR guards.
 Track the following work separately:
