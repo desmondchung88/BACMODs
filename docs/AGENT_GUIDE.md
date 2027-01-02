@@ -59,7 +59,10 @@ is for checking merged changes against hosted services with approved testers.
 
 **First staging demo.** Deploy the planner with bundled synthetic data and hosted tester
 authentication. Leave `published_datasets` empty. Defer the importer and backend timetable
-reads until the team agrees on the schema. The [admin panel](PLAN.md#proposed-admin-panel)
+reads until the team agrees on the schema. Keep direct fixture reads for the demo.
+After review, use the [shared term reader](PLAN.md#timetable-data-access) with synthetic
+staging publications and independently approved production inputs.
+The [admin panel](PLAN.md#proposed-admin-panel)
 is for discussion at the demo. Wait for professor approval before implementing it.
 
 Run the CI checks locally.
@@ -71,6 +74,28 @@ npm run typecheck
 npm run test
 npm run build
 ```
+
+### Secret checks before pushing
+
+Use [Gitleaks](https://github.com/gitleaks/gitleaks) at the version pinned in the
+[guard workflow](../.github/workflows/guards.yml). Stage the intended files first,
+including new files. From the repository root, run the first two checks before
+committing and the history scan after committing, before pushing.
+
+```powershell
+git diff --cached --check
+gitleaks git --staged --redact=100 --ignore-gitleaks-allow .
+gitleaks git --redact=100 --ignore-gitleaks-allow '--log-opts=--all --root --diff-merges=first-parent --no-ext-diff --no-textconv' .
+```
+
+The history scan covers commits reachable from local refs. Use a full checkout
+with current remote refs. The staged scan covers pending additions to the index.
+Neither includes untracked files. The GitHub guard separately scans the PR commit range.
+Stop on a finding or scanner error. Report the scope and result in the PR validation
+notes without printing matched values. If a real credential was exposed, notify the
+owner privately and arrange rotation before continuing.
+
+### Browser and Auth checks
 
 To reproduce the S1 browser job locally, pass the checked-out commit to the image build and enable the Playwright check
 that compares the page's `bacmods-git-commit` metadata with `git rev-parse HEAD`.
@@ -230,7 +255,8 @@ notices.
 
 Before saying a task is finished:
 
-1. `npm run lint` passes, and `typecheck` and `test` pass once they exist.
+1. Check whitespace and [scan for secrets](#secret-checks-before-pushing). Run
+   `npm run lint`, `npm run typecheck` and `npm run test`. Record each result.
 2. New logic in `src/lib/` has tests, including the edge cases named in `docs/PLAN.md`.
 3. UI changes were checked in a browser at 390 px, and for clashes, empty and error states where
    relevant. Say what you checked and what you couldn't.
@@ -242,6 +268,10 @@ Before saying a task is finished:
 
 ### Branches and pull requests
 
+- `main` is the only permanent branch. Use short-lived branches and PRs. The planned
+  [deployment workflow](INFRASTRUCTURE.md#deployment-workflow) uses GitHub environments
+  for automatic staging and [manual production releases](MIGRATION.md#production-release)
+  of specific accepted commits. Do not create persistent environment branches.
 - **All work happens on a branch, never on `main`.** That covers features, bug fixes, docs, chores
   and config, however small.
 - Name the branch after the type of work: `feat/s1-shell`, `fix/clash-week-overlap`,

@@ -22,9 +22,10 @@ credentials cannot change production. Resolve any access overlap before launch.
 
 | Component | Shared definition | Separate per environment |
 | --- | --- | --- |
-| App | Reviewed Git revision and GitHub Actions workflow | Vercel project, deployment token, build configuration, origin and release approvals |
+| App | Reviewed source commit from `main` | GitHub environment, Vercel project, deployment token, build configuration, origin and release approvals |
 | Database | [SQL migrations](../supabase/migrations), schemas and importer | Database, grants, keys and published versions. Production starts with approved source files. |
 | Auth | Eligibility checks, hook implementation and template sources | Approved domains and audience, users, sessions, enabled hooks, redirects, sender credentials and rate limits |
+| CAPTCHA | [Turnstile integration](INFRASTRUCTURE.md#staging-turnstile) | Separate widget for the production hostname, public site key in Vercel and matching secret in Supabase Auth |
 | Student plans | [Plan schema](../src/lib/schemas/plan.ts) | Browser origin and account ID. Students register afresh. Staging plans and share codes stay in staging. |
 
 An eligible tester can use the same inbox in both projects. They register and verify again
@@ -34,6 +35,30 @@ Suspending a tester or retiring staging leaves the production account and its pl
 Before launch, confirm [production eligibility](AUTHENTICATION.md#eligibility-by-environment)
 with SIT, including whether any staff may register. Test with staging unavailable and check
 that production authorises requests using only its own configuration and data.
+
+## Production release
+
+Planned for launch, after automatic staging works. The repository owner creates the
+protected [production environment](INFRASTRUCTURE.md#deployment-workflow). Both
+environments use the same deployment secret names with values scoped to their own
+target. Verify project isolation even when one team manages both projects.
+
+1. Record the full Git commit SHA, successful CI run, staging deployment and acceptance
+   result together. The shared staging URL changes as new work merges.
+2. Start the manual production workflow from `main` and supply that SHA. Verify it
+   belongs to the merged history, passed CI and was deployed and accepted on staging.
+   Stop if evidence is missing or the selected revision is incompatible with the
+   production schema.
+3. Show the exact candidate and evidence to the production reviewer. After independent
+   approval, check out that SHA and rebuild with production configuration. Keep staging
+   credentials, build output, accounts and timetable rows in staging.
+4. Verify the deployed revision, access and published term. Record the approval,
+   production deployment, applied migration versions, published dataset versions and
+   last compatible deployment in the operator record. An optional release tag labels
+   the commit without triggering a deployment.
+
+For example, if staging moves from accepted commit A to experimental commit B,
+the operator can still release A. A subsequent merge to `main` updates staging only.
 
 ## Release boundaries
 
@@ -52,10 +77,16 @@ Outlook delivery, data validation and mobile checks.
 | Schema | Reviewed forward migration with explicit RLS and grants | New corrective migration |
 | Timetable | Validated unpublished version, reviewed diff and explicit approval | Reselect the last valid version and revalidate the affected term |
 
-A failed first release leaves access closed. Later failures affect only the relevant
-release path. Reverting application code cannot undo a migration or a dataset publication.
+Prefer backwards-compatible schema changes so the previous app can run during rollout.
+Check compatibility with the current schema and published data before reverting the app.
+A failed first release leaves access closed. Reverting application code cannot undo
+a migration or a dataset publication.
 
 ## Ownership after handover
+
+Confirm the incoming maintainer can administer the Cloudflare widgets for each retained
+environment. When retiring staging, remove only the staging widget after the staging
+site shuts down. Verify production sign-in still works independently.
 
 No departing student's login, device, payment method or recovery contact should remain
 a dependency. Access transfers through platform roles, with credentials and recovery

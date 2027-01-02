@@ -1,6 +1,6 @@
 # BACMODS — Project Plan
 
-_Last updated: 2026-12-19_
+_Last updated: 2027-01-02_
 
 ## 1. What we're building
 
@@ -25,21 +25,18 @@ The pilot spans M1–M7, including auto-pick, sharing and calendar export. See t
 
 ### Delivery sequence
 
-1. **Staging demonstration.** Deploy tested `main` builds automatically to Vercel. Use hosted
-   Supabase Auth, the private tester list and SMTP for verification and recovery. Keep the
-   planner on [bundled synthetic data](../src/lib/mock/dataset.ts). The initial migrations
-   leave `published_datasets` empty. The Vercel demo does not depend on an admin page,
-   an importer, a final timetable schema or database reads for the timetable.
-2. **Professor review.** Demonstrate the planner and discuss the [admin panel proposal](#proposed-admin-panel).
-   Confirm scope, privacy requirements, hosting and proposed data sources. Defer the panel
-   until after the demonstration and explicit professor approval.
-3. **Data pipeline.** Agree on the schema as a team before building the timetable backend and importer.
-   Validate imports and revisions with synthetic fixtures. Follow M0 and M7 for real inputs.
-4. **Integration.** Publish a synthetic workbook on staging through the panel if approved,
-   or through the developer CLI otherwise. Switch the planner to protected reads of that
-   term from staging Supabase. Complete M3–M6. Staging stays synthetic throughout.
-5. **Launch.** Verify the approved production projects, data and acceptance criteria in M7
-   before opening access to students.
+Use one permanent branch, `main`. Short-lived branches reach it through PRs.
+The two [deployment environments](INFRASTRUCTURE.md#deployment-workflow) select
+the target projects. Only staging will deploy automatically.
+
+| Phase | Timetable source | Ready to move on when |
+| --- | --- | --- |
+| 1. Professor demo | Keep the [bundled synthetic term](../src/lib/mock/dataset.ts). Leave staging `published_datasets` empty. | Testers can use hosted Auth, SMTP and the planner. Discuss inputs, privacy, hosting and the [admin panel](#proposed-admin-panel) with professors. |
+| 2. Staging integration | After review, agree on the schema, apply reviewed migrations and publish synthetic terms in staging Supabase. Connect the planner through the [data access layer](#timetable-data-access). | A replacement import updates the planner without a redeploy. Failed imports preserve the last publication. Test access, version changes and saved picks. |
+| 3. SIT launch | Rebuild the accepted revision for a separate production project with the same agreed schema. After SIT approval, import real inputs there. Staging stays synthetic. | Complete M3–M7 and verify the release and production data independently before opening access. |
+
+The demo needs no data provider refactor, importer or admin panel. Wait for explicit
+professor approval before implementing the panel. Follow M0 and M7 for real inputs.
 
 ## 2. Data sources and how they join
 
@@ -113,6 +110,29 @@ their inferred types. The pilot extends these contracts as follows.
 | [Plan](../src/lib/schemas/plan.ts) | Programme, intake, term and module choices. A selection maps module code and lesson type to a section ID. | M2 scopes local storage by account. M3 records the dataset version and reconciles changed sections. |
 | [SharePayload](../src/lib/schemas/plan.ts) | Subset of plan fields, currently resolved from [mock shares](../src/lib/mock/shares.ts). | M6 stores versioned snapshots in `share_codes`. The server resolves short codes and `/?share=<code>` links without student identifiers. |
 
+### Timetable data access
+
+Today [the fixture](../src/lib/mock/dataset.ts) already passes through `TermDatasetSchema`.
+[Planner calculations](../src/lib/plan.ts) and [edit functions](../src/lib/plan-edits.ts)
+accept a dataset as an argument. The screens and [plan store](../src/hooks/use-plan.ts)
+still import the sample directly, including its default term.
+
+After the demo, agree on the published term fields, stable section IDs and version
+semantics alongside the storage schema. The whole term is the useful unit of access.
+
+1. Implement one server-side `getTermDataset(ay, tri)` read for the published version
+   in the configured project. Check the current user's access before every read,
+   including cache hits. Map the result to the agreed Zod contract and validate it.
+2. Give Setup, Modules, Timetable, Export and the plan store the same validated term.
+   Resolve the selected term before creating or restoring picks. Reconcile saved plans
+   when the version changes. Keep the calculation functions independent of Supabase.
+3. Use fixture inputs in local tests. A thin mock provider is optional if parallel UI
+   work needs the same interface before the reader is ready. A permanent runtime switch
+   is unnecessary. Both hosted environments ultimately use the Supabase reader.
+
+If no term is published, show an empty state. On a failed or invalid read, show an
+error and preserve saved choices. Never substitute sample data for a failed hosted read.
+
 ### Import and publication
 
 The planned developer CLI has three operations. `import <file.xlsx> --ay 2026 [--tri T2]`
@@ -148,7 +168,9 @@ Real workbook processing on the hosted service requires [separate SIT approval](
 ## 5. Milestones
 
 The [delivery sequence](#delivery-sequence) sets the order. The demonstration uses S1 and
-the authentication and deployment parts of M2. M2 data serving follows the synthetic M1 checks.
+the authentication and deployment parts of M2. After schema agreement, the team can test
+the M2 reader with [generated terms](INFRASTRUCTURE.md#staging-data-after-the-demo)
+while building M1. Full acceptance still requires a successful workbook import.
 
 ### S1 — Frontend shell (start now, mock data)
 - [x] Install Node.js LTS and `npm install`
@@ -188,11 +210,15 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
 - [ ] Hand-check the approved curriculum extracts and calendar inputs for all three trimesters
 
 ### M1 — Data pipeline
+- [ ] Agree on the storage schema and published term contract. Evolve the provisional tables
+  through new [timestamped migrations](DATABASE_MIGRATIONS.md) and preserve existing history.
 - [ ] Types in `src/lib/types.ts`; config/env parsing in `src/lib/config.ts`
 - [ ] Importer: xlsx parse → normalise → join → validate → join report
 - [ ] Generate a synthetic `.xlsx` fixture during tests for parsing and the join report
 - [ ] Yearly file → split into T1/T2/T3; trimester file → single term (fixture for each)
-- [ ] Insert unpublished version; `publish` command; seed synthetic dataset into `seed.sql`
+- [ ] Insert an unpublished version and implement explicit publication. Keep `seed.sql` local.
+- [ ] Import a synthetic workbook and a revision against the agreed schema. Publish to
+  staging through the importer CLI or approved panel and verify the change in the planner.
 - [ ] `diff` command: what changed between two versions of a term (sections added/removed/moved),
   so whoever publishes can see the effect of a re-issued file
 - **Ready for staging integration** when synthetic workbooks validate against the agreed
@@ -225,6 +251,8 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
 
 **Staging.** Use dedicated BACMODS projects and synthetic timetables throughout.
 
+- [x] Document the three-phase timetable transition and single-`main` release strategy.
+- [ ] Protect `main` with required PRs and checks. Require a peer review once teammates are active.
 - [x] Document environment boundaries, authentication tests, release responsibilities and handover.
 - [x] Define the [database migration workflow](DATABASE_MIGRATIONS.md) from PR creation
   through staging validation and separately approved SIT releases.
@@ -232,7 +260,8 @@ the authentication and deployment parts of M2. M2 data serving follows the synth
   and [sender settings](AUTHENTICATION.md#email-delivery) for each environment.
 - [x] Restrict the GitHub `staging` environment to the `main` branch only.
 - [x] Integrate [hosted authentication checks](AUTHENTICATION.md#bot-protection) and prepare a staging firewall rule.
-- [ ] Activate Turnstile and the staging firewall. Verify a normal sign-in, verification, resend,
+- [x] Configure [staging Turnstile](INFRASTRUCTURE.md#staging-turnstile) in Cloudflare, Vercel and Supabase Auth.
+- [ ] Activate the staging firewall. Verify Turnstile, sign-in, verification, resend,
   recovery and sign-out on the deployed origin, including access from a shared network.
 - [ ] Confirm the account owners, project targets, tester access and recovery arrangements.
 - [ ] Verify the deployed hook and server checks before opening staging registration to
@@ -248,13 +277,14 @@ requires the real workbook.
 - [ ] Verify that signed-out and unverified users receive no protected timetable payload, including
   by direct request after a verified student has warmed the cache. Keep credentials out of plan
   records, admin views, logs and test reports as described in the [agent guide](AGENT_GUIDE.md).
-- [ ] `server.ts` Supabase client (secret key, server-only)
-- [ ] Cached `getTermDataset(ay, tri)` with cache tag
+- [ ] Implement the [server-side term reader](#timetable-data-access) with a term cache tag.
+- [ ] Replace direct fixture imports in planner screens and state. Test missing and invalid
+  publications, switching terms and restoring picks after a version change.
 - [ ] `/api/revalidate`: check secret, revalidate tag, reject everything else
 - **Done when:** the staging auth tests pass, only verified testers can retrieve protected data
   and publishing a synthetic version updates staging without a redeploy.
 
-### M3 — Setup and module picking (wire the shell to real data)
+### M3 — Setup and module picking with published terms
 - [ ] `SetupSheet` + setup page: programme (BAC only, "More programmes coming soon"), intake (AY26),
   trimester as year-of-study + term (Y1T2) with an "Upcoming" tag
 - [ ] Use the curriculum for the selected programme, intake and trimester. Include every mandatory
@@ -303,6 +333,8 @@ requires the real workbook.
   for use and publication of the real timetable.
 - [ ] Provision separate production projects, apply reviewed migrations and configure production Auth.
   Configure production values and a separate GitHub `production` environment with manual approval.
+- [ ] Rehearse [releasing a tested commit](MIGRATION.md#production-release) after staging has
+  advanced. Record the release and verify the recovery path for code, schema and timetable.
 - [ ] Confirm the production audience with SIT. Test independent registration and verification
   using an eligible tester's inbox without copying any staging membership or accounts.
 - [ ] On the approved hosted project, configure Supabase Auth email delivery with an approved SMTP
@@ -327,6 +359,10 @@ requires the real workbook.
 - Student-facing "what changed" view between dataset versions ("your class moved")
 
 ## 6. Testing approach
+
+- [x] Include [redacted secret scans](AGENT_GUIDE.md#secret-checks-before-pushing) of staged
+  changes and reachable Git history in PR validation alongside whitespace, lint, type
+  checking and unit tests. The automated PR guard checks the proposed commits separately.
 
 **CI/CD work to continue.** CI currently runs lint, type-checking, Vitest, a production build, Supabase Auth tests,
 Docker-backed Playwright tests (Chromium, with key journeys also on Chrome, Edge, Firefox and phone profiles) and PR guards.

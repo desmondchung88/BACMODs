@@ -16,13 +16,13 @@ The diagram below shows the full pilot, including that later data path.
 ```text
 Browser
   ├─ plan edits ───────► localStorage
-  ├─ registration ─────► Supabase Auth ── Before User Created ──► eligibility check
-  │                            └─ approved signup ── SMTP ──► SIT Outlook
-  ├─ sign-in ──────────► Supabase Auth
+  ├─ auth attempts ────► Next.js + BotID ──► Supabase Auth + Turnstile where required
+  │                                             ├─ signup hook ──► eligibility check
+  │                                             └─ SMTP ──► SIT Outlook
   └─ session cookie ───► Next.js on Vercel
                            ├─ verify current user ──► Supabase Auth
                            ├─ check eligibility ──► project policy
-                           ├─ term cache ───► Postgres / published_datasets
+                           ├─ term reader ──► term cache ──► published version in Postgres
                            └─ share routes ─► Postgres / share_codes
 
 Importer (planned local CLI)
@@ -31,8 +31,10 @@ Importer (planned local CLI)
 ```
 
 - **Read path.** Next.js checks [access](AUTHENTICATION.md) on every request before serving
-  a term, including cache hits. Only published term data is shared across users. Session
-  responses and cookies stay out of shared caches.
+  a term, including cache hits. The [term reader](PLAN.md#timetable-data-access) returns
+  one validated version containing the calendar, curriculum and module catalogue.
+  Only published term data is shared across users. Session responses and cookies stay
+  out of shared caches.
 - **Write path.** Section picks, clash detection and saved plans stay in the browser.
   Explicit sharing writes a validated snapshot through a rate-limited server route.
 - **Publication.** Each import creates a new version. A separate publish operation switches
@@ -57,11 +59,17 @@ Each panel would display its environment and use only that deployment's Supabase
 There would be no environment selector. Keep privileged credentials on the server or
 with the authorised CLI operator. Routine uploads require no provider dashboard access.
 
-First publish a synthetic term to staging Supabase. Switch the staging planner to
-protected database reads and verify it displays that version. Then publish a revision
-and verify the planner updates without a redeploy. Show an error if a read fails so
-bundled fixtures cannot hide a broken integration. Production would use the same
-agreed schema with independently approved inputs.
+### Staging data after the demo
+
+Once the schema is agreed, the team can generate synthetic records directly in the
+agreed format. For early reader tests, a staging-only fixture command can use the
+shared validation and draft writer before workbook parsing is ready. Publish explicitly
+on the approved staging target. Keep the local SQL seed out of hosted migrations.
+
+For end-to-end acceptance, run a generated workbook through the actual importer, using
+the CLI or the approved panel. Check the displayed version, publish a revision and
+verify the planner updates without redeployment. Test a rejected revision as well.
+Use the same schema and importer in production with independently approved inputs.
 
 ## Environments
 
@@ -96,10 +104,26 @@ architecture. [Ownership and migration](MIGRATION.md)
 
 ## Deployment workflow
 
+**Decision.** Keep `main` as the only permanent branch. Use short-lived feature, fix
+and documentation branches. `staging` and `production` are GitHub environments.
+There is no branch-to-branch promotion step.
+
+```text
+Short-lived branch → PR checks and review → merge to main
+  └─ Passing CI on merged commit → deploy to staging automatically
+       └─ Record acceptance for that commit
+            └─ Manual release request → independent approval → rebuild for production
+```
+
+This is the target workflow. The first deployment change covers staging only.
+
 **Database releases** follow the [six-step migration workflow](DATABASE_MIGRATIONS.md).
 The `auth-db` job builds a disposable database from the migration files. Hosted migrations
 are manual, with separate staging and production approvals. The planned Vercel deployment
-does not run them. Coordinate application changes with the schema available on each target.
+does not run them. When a new reader depends on a schema change, merge the compatible
+migration first. Apply and verify it on staging and publish a synthetic term before
+merging the change that makes the reader mandatory. Repeat the compatibility check
+against production before releasing the app there.
 
 CI ends at testing today. Once deployment is enabled, all contributors will share one
 staging URL. Feature branches go through pull requests without individual preview deployments.
@@ -112,7 +136,7 @@ on the deployed origin. The CI container cannot verify these hosted settings.
 | --- | --- | --- |
 | Pull request | [CI](../.github/workflows/ci.yml) and [guards](../.github/workflows/guards.yml). Markdown-only PRs skip browser and Auth integration tests. | No deployment or access to deployment credentials. |
 | Push to `main` | `checks` then `e2e` and `auth-db` | All must pass on that SHA before the `staging` job deploys it. |
-| SIT release | No release job | Manual approval of a tested revision in `production`, rebuilt with SIT configuration. |
+| SIT release | No release job | [Manual release](MIGRATION.md#production-release) of an accepted commit through `production`, rebuilt with SIT configuration. |
 
 GitHub Actions will call the [Vercel CLI](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel)
 using an environment token. This keeps deployment independent of a maintainer's GitHub login
@@ -120,32 +144,47 @@ and avoids a second automatic deployment through Vercel's Git integration. The p
 owner controls [environments and their secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 Collaborators can edit workflow code through PRs.
 
-**Staging protection.** The GitHub `staging` environment must allow only the `main` branch
-and no tags under [deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
-This restriction applies independently of the workflow's push and CI checks.
+**Repository controls.** The owner should protect `main` with required PRs and passing
+checks, block force pushes and deletion, and require a peer review when teammates are
+active. Limit bypasses. A direct push that reaches `main` could otherwise trigger staging.
+
+**Environment controls.** Allow only `main` and no tags under the
+[deployment branch rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+for each environment. Staging needs no per-deploy reviewer. Before launch the owner
+creates `production` with its own credentials and required reviewer. Keep production
+approval independent of the initiator and disable administrator bypass. Recheck these
+controls if ownership, repository visibility or the GitHub plan changes.
 
 **Vercel terminology.** The proposed staging URL is the Production domain of the staging
 project. Vercel uses Production for the [first deployment](https://vercel.com/docs/deployments/environments)
 and [Standard Protection](https://vercel.com/docs/deployment-protection) leaves that domain
 public. The staging app must enforce tester access even on its main URL.
 
+## Staging Turnstile
+
+Cloudflare supplies CAPTCHA only. Vercel hosts the app. The managed `bacmods-staging`
+widget uses `bacmods-staging.vercel.app` with pre-clearance off. The staging Vercel
+project's Production environment holds the public `TURNSTILE_SITE_KEY`. Staging
+Supabase Auth has Turnstile enabled and holds the secret. Keep both values out of Git.
+
+Configuration is in place. A successful [hosted Auth flow](AUTHENTICATION.md#bot-protection)
+must still confirm the key pair and hostname after deployment. Missing widget configuration
+blocks hosted Auth. The app cannot check the dashboard's CAPTCHA switch.
+
 ## Staging firewall
 
-Pending owner approval. These settings apply only to the staging project. Merging the
-code changes neither provider and CI never runs a firewall update.
+Firewall activation and hosted testing are pending. CI never runs a firewall update.
 
-- Register a managed Turnstile widget restricted to the actual staging hostname. Supply the
-  public `TURNSTILE_SITE_KEY` to the staging project's Production environment. Enable Turnstile
-  in Supabase Auth with the matching secret there only. Verify Vercel OIDC is enabled for
-  [BotID Basic](https://vercel.com/docs/botid/get-started). Missing widget configuration
-  blocks hosted Auth. The app cannot check the dashboard's CAPTCHA switch.
+- Verify Vercel OIDC is enabled for [BotID Basic](https://vercel.com/docs/botid/get-started).
 - `npm run firewall:staging` prints the [CLI](https://vercel.com/docs/cli/firewall) plan offline.
   One [rate limit](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) counts
   POSTs under `/auth/attempt` per IP in fixed 60-second windows. Start with 60 requests
   per window to accommodate testers behind shared campus Wi-Fi. Excess requests get HTTP 429.
-  Managed Bot Protection challenges flagged traffic project-wide.
+  The script requests project-wide Challenge mode. For the initial rollout, use Log
+  first and review legitimate browser traffic before switching to Challenge.
 - After approval, confirm the staging target has a free rule slot and no pending draft.
-  `npm run firewall:staging -- --stage` creates a draft. Review both changes in Vercel
+  `npm run firewall:staging -- --stage` creates a draft. Adjust the bot action to Log
+  for the first rollout. Review both changes in Vercel
   and publish separately. If interrupted, inspect the draft before continuing. The command
   adds a new rule each time. Edit the existing rule for subsequent adjustments.
 - Before inviting testers, confirm the live policy, widget and [Auth flows](AUTHENTICATION.md#bot-protection)
